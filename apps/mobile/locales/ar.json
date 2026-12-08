@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "مورادك",
+    "NSFaceIDUsageDescription": "اسمح لمورادك باستخدام بصمة الوجه لفتح جلستك المحفوظة على هذا الجهاز.",
+    "NSMicrophoneUsageDescription": "يستخدم مورادك الميكروفون لتحويل قائمة المنتجات التي تسجّلها إلى نص.",
+    "NSLocalNetworkUsageDescription": "يتصل إصدار التطوير بخادم مورادك على الشبكة المحلية."
+  }
+}

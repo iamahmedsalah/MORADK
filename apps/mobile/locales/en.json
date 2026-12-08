@@ -1,0 +1,8 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "MORADK",
+    "NSFaceIDUsageDescription": "Allow MORADK to use Face ID to unlock your saved session on this device.",
+    "NSMicrophoneUsageDescription": "MORADK uses the microphone to turn your recorded product list into text.",
+    "NSLocalNetworkUsageDescription": "The MORADK development build connects to the server on your local network."
+  }
+}

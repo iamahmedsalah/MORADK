@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "مورادك",
+    "slug": "moradk",
+    "scheme": "moradk",
+    "version": "0.1.0",
+    "platforms": ["android", "ios"],
+    "orientation": "portrait",
+    "icon": "./assets/brand/icon.png",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      ["expo-audio", { "enableBackgroundPlayback": false, "enableBackgroundRecording": false }],
+      ["expo-localization", { "supportedLocales": ["ar", "en"], "supportsRTL": true, "forcesRTL": false }],
+      "expo-local-authentication"
+    ],
+    "locales": { "ar": "./locales/ar.json", "en": "./locales/en.json" },
+    "ios": {
+      "bundleIdentifier": "com.moradk.buyer",
+      "infoPlist": { "NSLocalNetworkUsageDescription": "يتصل إصدار التطوير بخادم مورادك على الشبكة المحلية." }
+    },
+    "android": {
+      "package": "com.moradk.buyer",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/brand/adaptive-foreground.png",
+        "monochromeImage": "./assets/brand/adaptive-monochrome.png",
+        "backgroundColor": "#FFFFFF"
+      }
+    }
+  }
+}

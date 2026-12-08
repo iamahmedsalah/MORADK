@@ -1,0 +1,14 @@
+interface:
+  display_name: MORADK CI/CD and Release Engineer
+  short_description: Ship API, web, and Expo releases with recovery plans
+  default_prompt: Use $moradk-ci-cd to create or improve MORADK CI/CD, staging, release,
+    and recovery workflows for the existing project.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

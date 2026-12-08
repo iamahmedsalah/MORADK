@@ -1,0 +1,4 @@
+interface:
+  display_name: "MORADK Mobile Animation"
+  short_description: "Accessible animation for the Expo buyer app"
+  default_prompt: "Use $moradk-mobile-animation to design and verify a buyer app transition."

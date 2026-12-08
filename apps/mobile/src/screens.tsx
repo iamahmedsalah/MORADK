@@ -1,0 +1,198 @@
+import type { Order } from '@moradk/api-client';
+import { useRef, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { AppIcon, type IconName } from './icons';
+import { useLocale } from './locale';
+import { Glass, useTheme } from './theme';
+import { Button, Copy, Problem, Skeleton } from './ui';
+import { BrandMark, EntryLanguage } from './welcome';
+
+export function Heading({ title, subtitle }: { title: string; subtitle?: string }) {
+  const { styles } = useTheme();
+  return (
+    <View style={{ gap: 4 }}>
+      <Text accessibilityRole="header" style={styles.heading}>
+        {title}
+      </Text>
+      {subtitle && <Copy muted>{subtitle}</Copy>}
+    </View>
+  );
+}
+
+export function ScreenScroll({ children, compact }: { children: ReactNode; compact?: boolean }) {
+  const { styles } = useTheme();
+  return (
+    <ScrollView
+      style={styles.scroll}
+      contentContainerStyle={[styles.content, compact && layout.compact]}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
+export function AuthHeader({
+  title,
+  subtitle,
+  onBack,
+  busy,
+}: {
+  title: string;
+  subtitle: string;
+  onBack: () => void;
+  busy?: boolean;
+}) {
+  const { t } = useLocale();
+  const { styles } = useTheme();
+  return (
+    <>
+      <View style={[styles.row, { justifyContent: 'space-between' }]}>
+        <Button icon="back" label={t('back')} light disabled={busy} onPress={onBack} />
+        <EntryLanguage disabled={busy} />
+      </View>
+      <View style={layout.authMark}>
+        <BrandMark large />
+      </View>
+      <Heading title={title} subtitle={subtitle} />
+    </>
+  );
+}
+
+export function TabBar<T extends IconName>({
+  tabs,
+  selected,
+  label,
+  onSelect,
+}: {
+  tabs: readonly T[];
+  selected: T;
+  label: (tab: T) => string;
+  onSelect: (tab: T) => void;
+}) {
+  const { styles } = useTheme();
+  return (
+    <Glass style={styles.tabBar} form>
+      <View style={styles.tabs} accessibilityRole="tablist">
+        {tabs.map((tab) => (
+          <Button
+            key={tab}
+            tab
+            light
+            icon={tab}
+            label={label(tab)}
+            selected={selected === tab}
+            onPress={() => onSelect(tab)}
+          />
+        ))}
+      </View>
+    </Glass>
+  );
+}
+
+export function StateCard({
+  title,
+  text,
+  icon,
+  children,
+}: {
+  title: string;
+  text?: string;
+  icon?: IconName;
+  children?: ReactNode;
+}) {
+  const { styles, colors } = useTheme();
+  return (
+    <Glass form style={styles.card}>
+      <View style={styles.row}>
+        {icon && <AppIcon name={icon} color={colors.primary} size={25} />}
+        <Heading title={title} />
+      </View>
+      {text && <Copy muted>{text}</Copy>}
+      {children}
+    </Glass>
+  );
+}
+
+export function OrderBadge({ state }: { state: Order['state'] }) {
+  const { orderState } = useLocale();
+  const { colors, styles } = useTheme();
+  const tone =
+    state === 'delivered' || state === 'accepted'
+      ? [colors.good, colors.goodSurface]
+      : state === 'placed'
+        ? [colors.warning, colors.warningSurface]
+        : state === 'rejected' || state === 'cancelled'
+          ? [colors.error, colors.solid]
+          : [colors.primary, colors.selected];
+  return (
+    <Text
+      style={[
+        styles.strong,
+        {
+          color: tone[0],
+          backgroundColor: tone[1],
+          borderRadius: 12,
+          paddingHorizontal: 10,
+          paddingVertical: 4,
+          alignSelf: 'flex-start',
+        },
+      ]}
+    >
+      {orderState(state)}
+    </Text>
+  );
+}
+
+export function Result({
+  result,
+  cached,
+  children,
+}: {
+  result: { isPending: boolean; isError: boolean; error: unknown; refetch: () => unknown };
+  cached?: boolean;
+  children: ReactNode;
+}) {
+  if (result.isPending) return <Skeleton />;
+  return (
+    <>
+      {result.isError && (
+        <Problem
+          error={result.error}
+          retry={() => {
+            void result.refetch();
+          }}
+        />
+      )}
+      {(!result.isError || cached) && children}
+    </>
+  );
+}
+
+export function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const pending = useRef(false);
+  async function run(action: () => Promise<void>) {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await action();
+    } catch (error) {
+      setError(error);
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+  return { busy, error, run };
+}
+
+const layout = StyleSheet.create({
+  compact: { width: '100%', maxWidth: 500, alignSelf: 'center', paddingTop: 8, gap: 10 },
+  authMark: { alignItems: 'center', paddingTop: 2 },
+});

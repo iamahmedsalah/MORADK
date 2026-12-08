@@ -1,0 +1,60 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript"
+  ],
+  "categories": {
+    "correctness": "error"
+  },
+  "options": {
+    "typeAware": true,
+    "maxWarnings": 0
+  },
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.next/**",
+    "**/.expo/**",
+    "**/.turbo/**",
+    "**/coverage/**",
+    "apps/mobile/android/**",
+    "apps/mobile/ios/**",
+    "**/next-env.d.ts",
+    "**/expo-env.d.ts",
+    "packages/api-client/src/generated.ts",
+    "packages/contracts/openapi.json"
+  ],
+  "rules": {
+    "typescript/await-thenable": "error",
+    "typescript/no-floating-promises": "error"
+  },
+  "overrides": [
+    {
+      "files": [
+        "apps/mobile/**/*.tsx",
+        "apps/portal/**/*.tsx"
+      ],
+      "plugins": [
+        "react"
+      ],
+      "rules": {
+        "react/rules-of-hooks": "error",
+        "react/exhaustive-deps": "error"
+      }
+    },
+    {
+      "files": [
+        "apps/portal/**/*.tsx"
+      ],
+      "plugins": [
+        "nextjs",
+        "jsx-a11y"
+      ],
+      "rules": {
+        "nextjs/no-img-element": "error",
+        "jsx-a11y/alt-text": "error",
+        "jsx-a11y/label-has-associated-control": "error"
+      }
+    }
+  ]
+}

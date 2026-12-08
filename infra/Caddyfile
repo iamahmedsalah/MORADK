@@ -1,0 +1,8 @@
+:8080 {
+  handle /api/v1/* {
+    reverse_proxy api:4000
+  }
+  handle {
+    reverse_proxy portal:3000
+  }
+}

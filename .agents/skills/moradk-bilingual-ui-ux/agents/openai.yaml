@@ -1,0 +1,14 @@
+interface:
+  display_name: MORADK Arabic-English UI/UX Designer
+  short_description: Design Cairo UI with correct Arabic RTL and English LTR
+  default_prompt: Use $moradk-bilingual-ui-ux to design and verify this MORADK flow
+    in Arabic RTL and English LTR across mobile and web.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

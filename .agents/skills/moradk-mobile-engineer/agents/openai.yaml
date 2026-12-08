@@ -1,0 +1,14 @@
+interface:
+  display_name: MORADK Full-Stack Mobile Engineer
+  short_description: Build Expo iOS and Android flows with real APIs
+  default_prompt: Use $moradk-mobile-engineer to implement a working MORADK iOS and
+    Android feature with its API contract and native integration checks.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

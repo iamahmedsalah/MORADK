@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+**/.next
+**/.expo
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+**/*.dump
+.git
+apps/mobile/android
+apps/mobile/ios
+.turbo/
+.pnpm-store/
+graphify-out/

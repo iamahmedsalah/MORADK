@@ -1,0 +1,12 @@
+{
+  "name": "@moradk/worker",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "start": "node ../api/dist/src/worker-main.js",
+    "dev": "node --watch ../api/dist/src/worker-main.js"
+  },
+  "dependencies": {
+    "@moradk/api": "workspace:*"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "singleQuote": true,
+  "semi": true,
+  "printWidth": 120,
+  "sortImports": {
+    "sortSideEffects": false
+  },
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.next/**",
+    "**/.expo/**",
+    "**/.turbo/**",
+    "**/coverage/**",
+    "apps/ranking/.venv/**",
+    "apps/ranking/.uv-cache/**",
+    "apps/mobile/android/**",
+    "apps/mobile/ios/**",
+    "**/next-env.d.ts",
+    "**/expo-env.d.ts",
+    "packages/api-client/src/generated.ts",
+    "packages/contracts/openapi.json"
+  ]
+}

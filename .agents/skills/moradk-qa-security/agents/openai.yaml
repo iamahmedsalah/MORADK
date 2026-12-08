@@ -1,0 +1,14 @@
+interface:
+  display_name: MORADK Quality and Security Engineer
+  short_description: Verify commerce, tenant isolation, and release risks
+  default_prompt: Use $moradk-qa-security to verify this MORADK change with focused
+    functional, concurrency, security, and bilingual usability checks.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

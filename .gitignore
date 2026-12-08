@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.next/
+.expo/
+coverage/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+expo-env.d.ts
+apps/mobile/android/
+apps/mobile/ios/
+.turbo/
+.pnpm-store/
+*.dump
+apps/ranking/.venv/
+apps/ranking/.uv-cache/
+apps/ranking/**/__pycache__/
+
+# Local Graphify index and installed skill
+graphify-out/
+/.agents/skills/graphify/

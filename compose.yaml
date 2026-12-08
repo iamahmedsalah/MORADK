@@ -1,0 +1,99 @@
+name: moradk
+
+x-app: &app
+  image: moradk-local:0.1.0
+  build:
+    context: .
+    dockerfile: infra/Dockerfile
+
+x-database-env: &database-env
+  DATABASE_URL: postgresql://moradk:moradk-local@postgres:5432/moradk
+  APP_ENV: local
+
+x-account-email-env: &account-email-env
+  EMAIL_REGISTRATION_ENABLED: "${EMAIL_REGISTRATION_ENABLED:-false}"
+  ARGON2ID_PASSWORD_WRITES: "${ARGON2ID_PASSWORD_WRITES:-true}"
+  ACCOUNT_ACTION_SECRET: "${ACCOUNT_ACTION_SECRET:-}"
+  ACCOUNT_EMAIL_FROM: "${ACCOUNT_EMAIL_FROM:-}"
+  RESEND_API_KEY: "${RESEND_API_KEY:-}"
+
+services:
+  postgres:
+    image: postgres:17.12
+    command: ["postgres", "-c", "timezone=UTC"]
+    environment:
+      POSTGRES_USER: moradk
+      POSTGRES_PASSWORD: moradk-local
+      POSTGRES_DB: moradk
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U moradk -d moradk"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+  migrate:
+    <<: *app
+    command: ["pnpm", "run", "migrate"]
+    environment: *database-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+  api:
+    <<: *app
+    command: ["pnpm", "run", "api"]
+    init: true
+    environment:
+      <<: [*database-env, *account-email-env]
+      HOST: 0.0.0.0
+      TRUST_LOCAL_PROXY: "1"
+      PORT: 4000
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      DEEPGRAM_API_KEY: "${DEEPGRAM_API_KEY:-}"
+      GROQ_API_KEY: "${GROQ_API_KEY:-}"
+      DEEPGRAM_STT_USD_PER_HOUR: "${DEEPGRAM_STT_USD_PER_HOUR:-}"
+      GROQ_STT_USD_PER_HOUR: "${GROQ_STT_USD_PER_HOUR:-}"
+      GOOGLE_REGISTRATION_ENABLED: "${GOOGLE_REGISTRATION_ENABLED:-false}"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/api/v1/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  worker:
+    <<: *app
+    command: ["pnpm", "run", "worker"]
+    init: true
+    environment:
+      <<: [*database-env, *account-email-env]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  portal:
+    <<: *app
+    command: ["pnpm", "--filter", "@moradk/portal", "run", "start", "--hostname", "0.0.0.0"]
+    init: true
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+  proxy:
+    image: caddy:2.10-alpine
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      portal:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  postgres-data:

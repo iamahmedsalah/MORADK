@@ -1,0 +1,26 @@
+packages:
+  - apps/*
+  - packages/*
+
+autoInstallPeers: false
+
+overrides:
+  '@expo/fingerprint@0.22.0>minimatch': 11.0.9
+
+packageExtensions:
+  # The buyer app uses Stack. Expo Router's Drawer integration owns these optional peers.
+  'react-native-drawer-layout@4.2.13':
+    peerDependenciesMeta:
+      react-native-gesture-handler:
+        optional: true
+      react-native-reanimated:
+        optional: true
+
+allowBuilds:
+  '@scarf/scarf': false
+  argon2: true
+
+permissions:
+  react-native-nitro-google-signin:
+    skills: false
+

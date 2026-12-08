@@ -1,0 +1,75 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "globalDependencies": ["tsconfig.base.json", "packages/contracts/openapi.json"],
+  "remoteCache": {
+    "enabled": false
+  },
+  "tasks": {
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "dev:verify": {
+      "cache": false,
+      "persistent": true,
+      "interactive": false
+    },
+    "@moradk/api#dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "PORT",
+        "HOST",
+        "APP_ENV",
+        "TRUST_LOCAL_PROXY",
+        "ARGON2ID_PASSWORD_WRITES",
+        "GOOGLE_CLIENT_ID",
+        "GOOGLE_REGISTRATION_ENABLED",
+        "EMAIL_REGISTRATION_ENABLED",
+        "ACCOUNT_ACTION_SECRET",
+        "ACCOUNT_EMAIL_FROM",
+        "RESEND_API_KEY",
+        "VOICE_TRANSCRIPTION_PORT",
+        "RECOMMENDATION_RANKING_POLICY",
+        "RECOMMENDATION_TOPSIS_PORT"
+      ]
+    },
+    "@moradk/worker#dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "APP_ENV",
+        "EMAIL_REGISTRATION_ENABLED",
+        "ARGON2ID_PASSWORD_WRITES",
+        "ACCOUNT_ACTION_SECRET",
+        "ACCOUNT_EMAIL_FROM",
+        "RESEND_API_KEY"
+      ]
+    },
+    "@moradk/portal#dev": {
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": ["API_INTERNAL_URL", "NEXT_TELEMETRY_DISABLED"]
+    },
+    "build": {
+      "dependsOn": ["^typecheck"],
+      "outputs": ["dist/**"]
+    },
+    "@moradk/portal#build": {
+      "dependsOn": ["^typecheck"],
+      "env": ["API_INTERNAL_URL"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "outputs": [".next/**", "!.next/cache/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck"],
+      "outputs": []
+    },
+    "test": {
+      "dependsOn": ["build"],
+      "outputs": []
+    }
+  }
+}
