@@ -1,5 +1,6 @@
 import ArrowLeft from 'lucide-react-native/icons/arrow-left';
 import ArrowRight from 'lucide-react-native/icons/arrow-right';
+import Banknote from 'lucide-react-native/icons/banknote';
 import Building2 from 'lucide-react-native/icons/building-2';
 import Calculator from 'lucide-react-native/icons/calculator';
 import Check from 'lucide-react-native/icons/check';
@@ -18,14 +19,22 @@ import LogOut from 'lucide-react-native/icons/log-out';
 import Mail from 'lucide-react-native/icons/mail';
 import MapPin from 'lucide-react-native/icons/map-pin';
 import Mic from 'lucide-react-native/icons/mic';
+import Minus from 'lucide-react-native/icons/minus';
+import Package from 'lucide-react-native/icons/package';
 import PackageSearch from 'lucide-react-native/icons/package-search';
+import Plus from 'lucide-react-native/icons/plus';
+import Receipt from 'lucide-react-native/icons/receipt';
 import RotateCw from 'lucide-react-native/icons/rotate-cw';
 import Scale from 'lucide-react-native/icons/scale';
 import Search from 'lucide-react-native/icons/search';
 import Send from 'lucide-react-native/icons/send';
 import ShieldCheck from 'lucide-react-native/icons/shield-check';
 import ShoppingCart from 'lucide-react-native/icons/shopping-cart';
+import Store from 'lucide-react-native/icons/store';
+import Tag from 'lucide-react-native/icons/tag';
+import Timer from 'lucide-react-native/icons/timer';
 import Trash2 from 'lucide-react-native/icons/trash-2';
+import TriangleAlert from 'lucide-react-native/icons/triangle-alert';
 import Truck from 'lucide-react-native/icons/truck';
 import UserRound from 'lucide-react-native/icons/user-round';
 import UserRoundPlus from 'lucide-react-native/icons/user-round-plus';
@@ -35,6 +44,15 @@ import { View } from 'react-native';
 import { useLocale } from './locale';
 
 const icons = {
+  plus: Plus,
+  minus: Minus,
+  receipt: Receipt,
+  store: Store,
+  cash: Banknote,
+  price: Tag,
+  speed: Timer,
+  pack: Package,
+  warning: TriangleAlert,
   account: UserRound,
   addAccount: UserRoundPlus,
   back: ArrowLeft,

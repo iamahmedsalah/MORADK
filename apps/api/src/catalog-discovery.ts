@@ -1,5 +1,6 @@
 import type { Db } from './db.js';
 import { fail } from './errors.js';
+import { cartonRequest } from './voice-search.js';
 
 type Reader = Pick<Db, 'query'>;
 export type CatalogProduct = { id: string; name: string; category: string; brand: string };
@@ -35,7 +36,9 @@ const selectedProduct = `p.id, p.name, p.name_en AS "nameEn", c.name AS category
   (SELECT jsonb_build_object('url', i.url, 'alt', i.alt) FROM product_images i
     WHERE i.product_id = p.id AND i.url LIKE 'https://%' ORDER BY i.id LIMIT 1) AS image`;
 
-const eligibleOffer = `SELECT jsonb_build_object('id', f.id, 'saleUnit', f.sale_unit, 'unitsPerPack', f.units_per_pack,
+const eligibleOffer = (
+  preferPack = false,
+) => `SELECT jsonb_build_object('id', f.id, 'saleUnit', f.sale_unit, 'unitsPerPack', f.units_per_pack,
     'minimumPacks', f.minimum_packs, 'unitPriceMinor', t.unit_price_minor, 'taxIncluded', f.tax_included) AS offer
   FROM product_variants v JOIN supplier_offers f ON f.variant_id = v.id
   JOIN organizations s ON s.id = f.supplier_id AND s.kind = 'supplier' AND s.approval = 'approved'
@@ -45,7 +48,7 @@ const eligibleOffer = `SELECT jsonb_build_object('id', f.id, 'saleUnit', f.sale_
     AND (f.valid_until IS NULL OR f.valid_until > statement_timestamp())
     AND ($2::text IS NULL OR EXISTS (SELECT 1 FROM coverage z WHERE z.supplier_id = f.supplier_id AND z.zone_code = $2))
     AND ($3::text IS NULL OR f.sale_unit = $3)
-  ORDER BY f.id LIMIT 1`;
+  ORDER BY ${preferPack ? '(f.sale_unit = $10::text) DESC, ' : ''}f.id LIMIT 1`;
 
 // Each branch can use its own trigram index, and normalized keys contain no LIKE wildcards.
 function termsFor(column: string, from: string, product: string, filter = '') {
@@ -91,19 +94,20 @@ async function buyerZone(db: Reader, buyerId: string, addressId?: string) {
 }
 
 export async function searchCatalog(db: Reader, buyerId: string, filter: Search) {
+  const carton = filter.search ? cartonRequest(filter.search) : undefined;
   const zone = await buyerZone(db, buyerId, filter.addressId);
   const { rows } = await db.query<DiscoveryProduct>(
     `WITH ${matchSql}
     SELECT ${selectedProduct}
     FROM canonical_products p JOIN categories c ON c.id = p.category_id JOIN brands b ON b.id = p.brand_id
     LEFT JOIN matches m ON m.product_id = p.id
-    LEFT JOIN LATERAL (${eligibleOffer}) chosen ON true
+    LEFT JOIN LATERAL (${eligibleOffer(true)}) chosen ON true
     WHERE p.active AND ($4::boolean OR m.product_id IS NOT NULL)
       AND ($5::uuid IS NULL OR c.id = $5) AND ($6::uuid IS NULL OR b.id = $6)
       AND (NOT $7::boolean OR chosen.offer IS NOT NULL)
     ORDER BY m.bucket, m.score DESC, p.name, p.id LIMIT $8 OFFSET $9`,
     [
-      filter.search ? [filter.search] : [],
+      filter.search ? [carton?.term ?? filter.search] : [],
       zone,
       filter.saleUnit ?? null,
       !filter.search,
@@ -112,6 +116,7 @@ export async function searchCatalog(db: Reader, buyerId: string, filter: Search)
       filter.availableOnly === 'true' || !!filter.saleUnit,
       filter.limit + 1,
       filter.offset,
+      carton?.unit ?? null,
     ],
   );
   return {
@@ -160,7 +165,7 @@ export async function recommendProducts(db: Reader, buyerId: string, addressId: 
           WHEN previous.purchased_at IS NOT NULL THEN 'reorder' ELSE 'featured' END AS reason,
         row_number() OVER (PARTITION BY c.id ORDER BY p.name, p.id) AS position
       FROM canonical_products p JOIN categories c ON c.id = p.category_id JOIN brands b ON b.id = p.brand_id
-      JOIN LATERAL (${eligibleOffer}) chosen ON true
+      JOIN LATERAL (${eligibleOffer()}) chosen ON true
       LEFT JOIN previous ON previous.product_id = p.id LEFT JOIN anchor ON true
       WHERE p.active AND ($4::uuid IS NULL OR (p.id <> $4 AND (p.category_id = anchor.category_id OR EXISTS (
         SELECT 1 FROM catalog_complements x WHERE x.category_id = anchor.category_id AND x.related_category_id = p.category_id

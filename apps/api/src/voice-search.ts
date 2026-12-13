@@ -9,7 +9,7 @@ type VoiceUnit = (typeof voiceUnits)[number];
 const units = new Map<string, VoiceUnit>(
   (
     [
-      ['carton', 'كرتونة', 'كرتون', 'كراتين', 'cartons', 'cases'],
+      ['carton', 'كرتونة', 'كارتونة', 'كارتونه', 'كرتونه', 'كرتون', 'كراتين', 'cartons', 'cases'],
       ['bag', 'كيس', 'اكياس', 'شيكارة', 'شكاير', 'bags'],
       ['bundle', 'عبوة', 'عبوات', 'pack', 'packs', 'bundles'],
       ['box', 'علبة', 'علب', 'boxes'],
@@ -18,6 +18,9 @@ const units = new Map<string, VoiceUnit>(
     ] satisfies [VoiceUnit, ...string[]][]
   ).flatMap(([unit, ...aliases]) => [unit, ...aliases].map((alias) => [alias, unit] as const)),
 );
+
+const dualCartons = new Set(['كرتونتين', 'كارتونتين', 'كرتونيتن', 'كارتونيتن']);
+const singleCartons = new Set(['كرتونة', 'كارتونة', 'كرتونه', 'كارتونه']);
 
 const spokenQuantities = new Map<string, number>(
   [
@@ -51,6 +54,33 @@ function voiceWord(value: string) {
     .replace(/[\p{M}ـ]/gu, '');
 }
 
+// Strip only a recognized prefix with a product after it. Leave bare codes and names alone.
+export function cartonRequest(value: string) {
+  const words = value.trim().split(/\s+/u);
+  const first = voiceWord(words[0]);
+  const explicit =
+    spokenQuantities.get(first) ?? (/^[0-9٠-٩۰-۹]+$/u.test(first) ? Number(normalizeDigits(first)) : undefined);
+  const offset = explicit === undefined ? 0 : 1;
+  const pack = voiceWord(words[offset] ?? '');
+  const dual = dualCartons.has(pack);
+  if (!dual && !singleCartons.has(pack) && !(offset && units.get(pack) === 'carton')) return;
+  const rest = words
+    .slice(offset + 1)
+    .join(' ')
+    .replace(/^of\s+/iu, '');
+  if (!rest || /^[\p{Nd}]+$/u.test(rest) || units.has(voiceWord(rest)) || dualCartons.has(voiceWord(rest))) return;
+  const count = explicit ?? (dual ? 2 : 1);
+  return {
+    term: rest,
+    quantity: count >= 1 && count <= maxSalePacks && (!dual || count === 2) ? count : null,
+    unit: 'carton' as const,
+  };
+}
+
+function normalizeDigits(value: string) {
+  return value.replace(/[٠-٩۰-۹]/gu, (digit) => String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(digit) % 10));
+}
+
 export function parseVoiceTranscript(transcript: string) {
   const separated = transcript.replace(/\s+و\s*(?=(\S+)\s+(\S+)\s+\S)/gu, (conjunction, amount, pack) =>
     spokenQuantities.has(voiceWord(amount)) && units.has(voiceWord(pack)) ? '\n' : conjunction,
@@ -72,6 +102,9 @@ export function parseVoiceTranscript(transcript: string) {
       .replace(/[.!?؟…]+$/u, '')
       .trimEnd()
       .replace(/\s+/gu, ' ');
+    const carton = cartonRequest(phrase);
+    if (carton)
+      return { source, ...voiceProductDetails(carton.term), quantity: carton.quantity, unit: carton.unit, intent };
     const parsed = /^(?<digits>[0-9٠-٩۰-۹]+)(?: (?<rest>.+))?$/u.exec(phrase)?.groups;
     if (!parsed) {
       const [first, pack, ...productWords] = phrase.split(' ');
@@ -89,7 +122,7 @@ export function parseVoiceTranscript(transcript: string) {
       return { source, ...voiceProductDetails(phrase), quantity: null, unit: null, intent };
     }
 
-    const digits = parsed.digits.replace(/[٠-٩۰-۹]/gu, (digit) => String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(digit) % 10));
+    const digits = normalizeDigits(parsed.digits);
     const count = Number(digits);
     const quantity = count >= 1 && count <= maxSalePacks ? count : null;
     const rest = parsed.rest ?? '';

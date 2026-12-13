@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ComponentRef, type Ref, type ReactNode } from 'react';
 import { Pressable, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 import { BrandLoadingMark } from './brand-loading';
@@ -20,6 +20,17 @@ export function Copy({
   const { styles } = useTheme();
   return (
     <Text style={[strong ? styles.strong : styles.text, ltr && styles.ltr, muted && styles.muted]}>{children}</Text>
+  );
+}
+
+export function InfoBadge({ icon, label, warning = false }: { icon: IconName; label: string; warning?: boolean }) {
+  const { styles, colors } = useTheme();
+  const color = warning ? colors.warning : colors.ink;
+  return (
+    <View style={[styles.badge, warning && { backgroundColor: colors.warningSurface }]}>
+      <AppIcon name={icon} color={color} />
+      <Text style={[styles.strong, { flexShrink: 1, color }]}>{label}</Text>
+    </View>
   );
 }
 
@@ -143,6 +154,7 @@ export function TextAction({
 }
 
 export function Button({
+  buttonRef,
   label,
   accessibilityLabel,
   onPress,
@@ -168,11 +180,13 @@ export function Button({
   iconOnly?: boolean;
   busy?: boolean;
   tab?: boolean;
+  buttonRef?: Ref<ComponentRef<typeof View>>;
 }) {
   const { styles, colors } = useTheme();
   const unavailable = disabled || busy;
   return (
     <Pressable
+      ref={buttonRef}
       accessibilityRole={tab ? 'tab' : 'button'}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: unavailable, selected, busy, expanded }}

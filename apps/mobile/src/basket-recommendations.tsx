@@ -1,13 +1,12 @@
 import { ApiError, expectData, type BasketRecommendation } from '@moradk/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, View } from 'react-native';
+import { AppState } from 'react-native';
 
 import { basketSnapshotError, basketStrategyKey } from './basket-snapshot';
-import { isolate, useLocale } from './locale';
-import { Heading } from './screens';
+import { ComparisonCards } from './comparison-cards';
+import { useLocale } from './locale';
 import { session } from './session';
-import { useTheme } from './theme';
 import { Button, Copy, Problem } from './ui';
 
 type Strategy = BasketRecommendation['results'][number]['strategy'];
@@ -22,8 +21,7 @@ export function BasketRecommendations({
   revision: number;
   disabled: boolean;
 }) {
-  const { t, amount, date, dayCount, percent } = useLocale();
-  const { styles } = useTheme();
+  const { t, date } = useLocale();
   const client = useQueryClient();
   const key = basketStrategyKey(addressId, revision);
   const comparison = useQuery<BasketRecommendation>({
@@ -147,45 +145,14 @@ export function BasketRecommendations({
           {recommendation.snapshotExpiresAt && (
             <Copy muted>{t('expires', { date: date(recommendation.snapshotExpiresAt) })}</Copy>
           )}
-          {recommendation.results.map((option) => (
-            <View key={option.strategy} style={styles.card}>
-              <Heading section title={t(option.strategy)} />
-              {option.available ? (
-                <>
-                  <Copy>{isolate(option.items[0]?.supplierName ?? '')}</Copy>
-                  <Copy strong>{t('payableTotal', { amount: amount(Number(option.totalCost.replace('.', ''))) })}</Copy>
-                  <Copy>
-                    {t('delivery', {
-                      amount: amount(Number(option.deliveryCost.replace('.', ''))),
-                      days: dayCount(option.deliveryDays),
-                    })}
-                  </Copy>
-                  {option.strategy === 'balanced' && option.rankingWeights && (
-                    <Copy muted>
-                      {t('basketRankingWeights', {
-                        cost: percent(option.rankingWeights.costWeightBps / 10000),
-                        delivery: percent(option.rankingWeights.deliveryWeightBps / 10000),
-                      })}
-                    </Copy>
-                  )}
-                  <Copy muted>{t('availability')}</Copy>
-                  {recommendation.selection?.strategy === option.strategy && <Copy strong>{t('strategySaved')}</Copy>}
-                  {!recommendation.selection && (
-                    <Button
-                      icon="check"
-                      label={t('chooseStrategy')}
-                      accessibilityLabel={t('chooseNamedStrategy', { strategy: t(option.strategy) })}
-                      busy={pending === option.strategy}
-                      disabled={disabled || comparison.isFetching || pending !== undefined}
-                      onPress={() => void run(option.strategy, (signal) => choose(option.strategy, signal))}
-                    />
-                  )}
-                </>
-              ) : (
-                <Copy muted>{t(option.unavailableReason)}</Copy>
-              )}
-            </View>
-          ))}
+          <ComparisonCards
+            key={recommendation.recommendationId}
+            results={recommendation.results}
+            selected={recommendation.selection?.strategy}
+            pending={pending}
+            disabled={disabled || comparison.isFetching || pending !== undefined || !recommendation.recommendationId}
+            onChoose={(strategy) => void run(strategy, (signal) => choose(strategy, signal))}
+          />
         </>
       )}
     </>

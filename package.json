@@ -7,6 +7,7 @@
     "dev:probe": "node infra/dev-probe.mjs",
     "dev:lan": "node infra/dev-lan.mjs",
     "dev:phone": "node infra/dev-phone.mjs",
+    "pilot:load": "node infra/pilot-load.mjs",
     "graphify:update": "graphify update .",
     "graphify:watch": "graphify watch .",
     "dev": "pnpm run dev:check && pnpm run build:api && turbo run dev dev:verify --filter=@moradk/api --filter=@moradk/worker --filter=@moradk/portal",

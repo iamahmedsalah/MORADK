@@ -1,14 +1,14 @@
 import { expectData, type CatalogSearchProduct } from '@moradk/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Image, Keyboard, View } from 'react-native';
+import { Image, Keyboard, View, Text, useWindowDimensions } from 'react-native';
 
 import { AppIcon } from './icons';
 import { isolate, useLocale } from './locale';
 import { Heading, Result } from './screens';
 import { session } from './session';
 import { useTheme } from './theme';
-import { Button, Copy, Field } from './ui';
+import { Button, Copy, InfoBadge, Field } from './ui';
 
 export const recommendationReasons = {
   featured: 'catalogFeatured',
@@ -86,6 +86,24 @@ export function DepartmentTiles({
   );
 }
 
+export function ProductArtwork({ image, large = false }: { image: CatalogSearchProduct['image']; large?: boolean }) {
+  const { styles, colors } = useTheme();
+  const [failedImage, setFailedImage] = useState<string>();
+  return image && image.url !== failedImage ? (
+    <Image
+      source={{ uri: image.url }}
+      accessibilityLabel={image.alt}
+      resizeMode="contain"
+      onError={() => setFailedImage(image.url)}
+      style={[styles.productArtwork, { height: large ? 176 : 96, backgroundColor: colors.selected }]}
+    />
+  ) : (
+    <View style={[styles.productArtwork, { backgroundColor: colors.selected }]}>
+      <AppIcon name="catalog" color={colors.primary} size={34} />
+    </View>
+  );
+}
+
 export function CatalogTile({
   product,
   select,
@@ -97,46 +115,44 @@ export function CatalogTile({
 }) {
   const { t, language, number, amount, unit } = useLocale();
   const { styles, colors } = useTheme();
-  const [failedImage, setFailedImage] = useState<string>();
-  const image = product.image;
+  const { fontScale, width } = useWindowDimensions();
+
   const offer = product.offer;
   return (
-    <View style={[styles.card, styles.productTile]}>
-      {image && image.url !== failedImage ? (
-        <Image
-          source={{ uri: image.url }}
-          accessibilityLabel={image.alt}
-          resizeMode="contain"
-          onError={() => setFailedImage(image.url)}
-          style={[styles.productArtwork, { height: 96, backgroundColor: colors.selected }]}
-        />
-      ) : (
-        <View style={[styles.productArtwork, { backgroundColor: colors.selected }]}>
-          <AppIcon name="catalog" color={colors.primary} size={34} />
-        </View>
-      )}
+    <View
+      style={[
+        styles.card,
+        styles.productTile,
+        { padding: 12, gap: 8 },
+        (fontScale > 1.2 || width < 360) && { flexBasis: '100%' },
+      ]}
+    >
+      <ProductArtwork image={product.image} />
       <Copy strong>{language === 'en' ? (product.nameEn ?? product.name) : product.name}</Copy>
       <Copy muted>
         {isolate(product.brand)} ·{' '}
         {isolate(language === 'en' ? (product.categoryEn ?? product.category) : product.category)}
       </Copy>
-      {reason && <Copy muted>{t(recommendationReasons[reason])}</Copy>}
+      {reason && (
+        <View style={styles.row}>
+          <InfoBadge icon="catalog" label={t(recommendationReasons[reason])} />
+        </View>
+      )}
       {offer && (
         <>
-          <Copy strong>
-            {t('catalogOfferSummary', {
-              amount: amount(offer.unitPriceMinor),
-              unit: unit(offer.saleUnit),
-              minimum: number(offer.minimumPacks),
-            })}
-          </Copy>
+          <View style={{ marginTop: 'auto', gap: 4 }}>
+            <View style={styles.rule} />
+            <Text style={[styles.sectionHeading, { color: colors.good }]}>{isolate(amount(offer.unitPriceMinor))}</Text>
+            <Copy strong>{t('perPack', { unit: unit(offer.saleUnit) })}</Copy>
+            <Copy muted>{t('minimumOrderPacks', { count: number(offer.minimumPacks) })}</Copy>
+          </View>
           <Copy muted>
             {t('catalogPack', { count: number(offer.unitsPerPack) })} ·{' '}
             {t(offer.taxIncluded ? 'taxIncluded' : 'beforeTax')}
           </Copy>
         </>
       )}
-      <Button icon="catalog" label={t('seeProduct')} light onPress={select} />
+      <Button icon="next" label={t('seeProduct')} light onPress={select} />
     </View>
   );
 }
@@ -148,7 +164,7 @@ export function ProductCollections({
 }: {
   addressId: string;
   productId?: string;
-  onProduct: (id: string) => void;
+  onProduct: (item: CatalogSearchProduct) => void;
 }) {
   const { t } = useLocale();
   const { styles } = useTheme();
@@ -170,12 +186,7 @@ export function ProductCollections({
       <Result result={result} cached={!!result.data}>
         <View style={styles.productGrid}>
           {result.data?.items.map((product) => (
-            <CatalogTile
-              key={product.id}
-              product={product}
-              reason={product.reason}
-              select={() => onProduct(product.id)}
-            />
+            <CatalogTile key={product.id} product={product} reason={product.reason} select={() => onProduct(product)} />
           ))}
         </View>
       </Result>

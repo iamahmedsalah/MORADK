@@ -2,6 +2,7 @@ import {
   ApiError,
   expectData,
   type BasketComparison,
+  type CatalogSearchProduct,
   type BasketRecommendation,
   type Offer,
   type Order,
@@ -15,10 +16,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BasketRecommendations } from './basket-recommendations';
 import { basketStrategyKey } from './basket-snapshot';
 import { Addresses, useAddresses } from './business';
-import { CatalogSearchBar, CatalogTile, DepartmentTiles, ProductCollections } from './catalog-discovery';
+import {
+  CatalogSearchBar,
+  CatalogTile,
+  ProductArtwork,
+  DepartmentTiles,
+  ProductCollections,
+} from './catalog-discovery';
 import { checkoutQuoteError, orderConfirmationUncertain } from './checkout-quote';
 import { CheckoutReview } from './checkout-review';
+import { DetailRow, MoneyRow, DeliveredTotal } from './commerce-ui';
 import { isolate, useLocale } from './locale';
+import { OfferSheet } from './offer-sheet';
+import { PackField } from './pack-field';
+import { packSteps } from './pack-steps';
 import { Result, Heading, OrderBadge, ScreenHeader, ScreenScroll, StateCard } from './screens';
 import { session } from './session';
 import { useTheme } from './theme';
@@ -69,7 +80,7 @@ export function Catalog({
   const [search, setSearch] = useState('');
   const [suggest, setSuggest] = useState('');
   const [page, setPage] = useState<{ addressId?: string; offset: number }>({ offset: 0 });
-  const [product, setProduct] = useState<string>();
+  const [product, setProduct] = useState<CatalogSearchProduct>();
   const [voice, setVoice] = useState(false);
   const [categoryId, setCategory] = useState<string>();
   const [brandId, setBrand] = useState<string>();
@@ -167,16 +178,16 @@ export function Catalog({
     Keyboard.dismiss();
     setAddressBook(true);
   }
-  function openProduct(id: string) {
+  function openProduct(item: CatalogSearchProduct) {
     Keyboard.dismiss();
-    setProduct(id);
+    setProduct(item);
   }
 
   if (product)
     return (
-      <ScreenScroll key={product}>
+      <ScreenScroll key={product.id}>
         <ProductDetail
-          id={product}
+          item={product}
           addressId={addressId}
           onProduct={openProduct}
           onBack={() => setProduct(undefined)}
@@ -206,9 +217,11 @@ export function Catalog({
     : t('pickAddress');
   return (
     <ScreenScroll key="browse">
-      <ScreenHeader title={t(departments ? 'departments' : 'home')} />
-      <TextAction icon="map" label={addressLabel} onPress={openAddresses} />
-      <CatalogSearchBar value={draft} onChangeText={setDraft} onSearch={submit} onVoice={() => setVoice(true)} />
+      <View style={styles.feature}>
+        <Heading title={t(departments ? 'departments' : narrow ? 'searchResults' : 'shopIntro')} />
+        <TextAction icon="map" label={addressLabel} onPress={openAddresses} />
+        <CatalogSearchBar value={draft} onChangeText={setDraft} onSearch={submit} onVoice={() => setVoice(true)} />
+      </View>
       {showSuggestions && (
         <Result result={suggestions} cached={!!suggestions.data}>
           {!!suggestions.data?.suggestions.length && (
@@ -219,7 +232,7 @@ export function Catalog({
                   key={item.id}
                   icon="search"
                   label={language === 'en' ? (item.nameEn ?? item.name) : item.name}
-                  onPress={() => openProduct(item.id)}
+                  onPress={() => openProduct(item)}
                 />
               ))}
             </View>
@@ -229,7 +242,7 @@ export function Catalog({
       <View style={styles.row}>
         {narrow && (
           <View style={styles.headerTitle}>
-            <Heading section title={t('searchResults')} />
+            <Copy strong>{search ? isolate(search) : t('catalogProducts')}</Copy>
           </View>
         )}
         <Button
@@ -348,7 +361,7 @@ export function Catalog({
           )}
           <View style={styles.productGrid}>
             {catalog.data?.items.map((item) => (
-              <CatalogTile key={item.id} product={item} select={() => openProduct(item.id)} />
+              <CatalogTile key={item.id} product={item} select={() => openProduct(item)} />
             ))}
           </View>
           <Pages offset={offset} next={catalog.data?.nextOffset} change={setOffset} />
@@ -368,17 +381,19 @@ export function Catalog({
 }
 
 function ProductDetail({
-  id,
+  item,
   addressId,
   onProduct,
   onBack,
 }: {
-  id: string;
+  item: CatalogSearchProduct;
   addressId?: string;
-  onProduct: (id: string) => void;
+  onProduct: (item: CatalogSearchProduct) => void;
   onBack: () => void;
 }) {
-  const { t } = useLocale();
+  const { id } = item;
+  const { t, language } = useLocale();
+  const { styles } = useTheme();
   const product = useQuery({
     queryKey: ['product', id],
     queryFn: async ({ signal }) =>
@@ -386,14 +401,23 @@ function ProductDetail({
   });
   return (
     <>
-      <ScreenHeader
-        title={product.data?.name ?? t('productDetails')}
-        subtitle={product.data && `${isolate(product.data.brand)} · ${isolate(product.data.category)}`}
-        onBack={onBack}
-      />
+      <ScreenHeader title={t('productDetails')} onBack={onBack} />
       <Result result={product}>
         {product.data && (
           <>
+            <View style={styles.feature}>
+              <DetailRow
+                icon="pack"
+                title={isolate(language === 'en' ? (item.nameEn ?? product.data.name) : product.data.name)}
+                subtitle={
+                  isolate(product.data.brand) +
+                  ' · ' +
+                  isolate(language === 'en' ? (item.categoryEn ?? product.data.category) : product.data.category)
+                }
+              />
+            </View>
+            {item.image && <ProductArtwork large image={item.image} />}
+            <Heading section title={t('supplierOffersTitle')} />
             <Offers productId={id} addressId={addressId} />
             {addressId && <ProductCollections addressId={addressId} productId={id} onProduct={onProduct} />}
           </>
@@ -576,10 +600,7 @@ function OfferCard(props: { offer: Offer; suggestion?: VoiceSuggestion } | { off
   const quantity = Number(westernDigits(packs));
   const selectedTier = offer && [...offer.tiers].reverse().find((tier) => quantity >= tier.fromPacks);
   const saleUnit = unit(offer?.saleUnit ?? '');
-  const invalidSuggestion =
-    !!suggestion &&
-    !!offer &&
-    (quantity < offer.minimumPacks || quantity > 10000 || (quantity - offer.minimumPacks) % offer.incrementPacks !== 0);
+  const invalidPacks = !!offer && !packSteps(quantity, offer.minimumPacks, offer.incrementPacks).valid;
 
   useEffect(() => {
     active.current = true;
@@ -589,7 +610,7 @@ function OfferCard(props: { offer: Offer; suggestion?: VoiceSuggestion } | { off
   }, []);
 
   async function add(replaceSupplier = false) {
-    if (!active.current || pending.current) return;
+    if (!active.current || pending.current || invalidPacks) return;
     pending.current = true;
     setBusy(true);
     setProblem(undefined);
@@ -622,7 +643,7 @@ function OfferCard(props: { offer: Offer; suggestion?: VoiceSuggestion } | { off
     <View style={styles.card}>
       {offer && (
         <>
-          <Copy strong>{offer.supplierName}</Copy>
+          <DetailRow icon="store" title={isolate(offer.supplierName)} />
           <Copy>
             {t('packSize', { variant: offer.variantName, count: number(offer.unitsPerPack), unit: saleUnit })}
           </Copy>
@@ -630,20 +651,19 @@ function OfferCard(props: { offer: Offer; suggestion?: VoiceSuggestion } | { off
             {t('packMinimum', { minimum: number(offer.minimumPacks), increment: number(offer.incrementPacks) })}
           </Copy>
           <Copy muted>{t(offer.available ? 'availability' : 'unavailable')}</Copy>
-          <Field
-            label={t('packQuantity', { unit: saleUnit })}
-            ltr
-            keyboardType="number-pad"
+          <PackField
+            unit={saleUnit}
             value={packs}
-            editable={!busy}
-            onChangeText={(value) => {
+            minimum={offer.minimumPacks}
+            increment={offer.incrementPacks}
+            busy={busy}
+            change={(value) => {
               setPacks(value);
               setAdded(false);
             }}
-            maxLength={5}
           />
-          {!!packs && invalidSuggestion && <Copy muted>{t('voicePackInvalid')}</Copy>}
-          {selectedTier && (
+          {!!packs && invalidPacks && <Copy muted>{t('voicePackInvalid')}</Copy>}
+          {selectedTier && !invalidPacks && (
             <Copy strong>
               {t('tierPrice', {
                 amount: amount(selectedTier.unitPriceMinor),
@@ -661,7 +681,7 @@ function OfferCard(props: { offer: Offer; suggestion?: VoiceSuggestion } | { off
         busy={busy}
         label={t(suggestion ? 'voiceAddToCart' : offer ? 'saveQuantity' : 'chooseOffer')}
         disabled={
-          busy || invalidSuggestion || offer?.available === false || !/^\d+$/.test(westernDigits(packs)) || quantity < 1
+          busy || invalidPacks || offer?.available === false || !/^\d+$/.test(westernDigits(packs)) || quantity < 1
         }
         onPress={() => void add()}
       />
@@ -691,6 +711,11 @@ export function Cart({
   });
   const addresses = useAddresses();
   const [address, setAddress] = useState<string>();
+  const [edits, setEdits] = useState<Record<string, { original: number; draft: string }>>({});
+  const dirty = cart.data?.lines.some(
+    (line) =>
+      edits[line.offerId]?.original === line.packs && wholeNumber(edits[line.offerId].draft, 10000, 1) !== line.packs,
+  );
   const [draftQuote, setDraftQuote] = useState<Quote>();
   const pendingConfirmation = useQuery<Quote | null>({
     queryKey: checkoutConfirmationKey,
@@ -821,13 +846,22 @@ export function Cart({
       client.setQueryData<typeof updated>(['cart'], (current) =>
         current && current.revision > updated.revision ? current : updated,
       );
+      setEdits((prev) => {
+        const next = { ...prev };
+        delete next[offerId];
+        return next;
+      });
       setDraftQuote(undefined);
       setComparison(undefined);
     });
   }
 
   return (
-    <ScreenScroll refreshing={refreshing} onRefresh={busy ? undefined : () => void refreshCart()}>
+    <ScreenScroll
+      key={quote ? 'checkout' : 'cart'}
+      refreshing={refreshing}
+      onRefresh={busy ? undefined : () => void refreshCart()}
+    >
       {!quote && (
         <>
           <ScreenHeader title={t(comparing ? 'comparisonTab' : 'cart')} />
@@ -836,10 +870,20 @@ export function Cart({
               <StateCard title={t('cartEmpty')} icon="cart" />
             ) : (
               <>
-                <Copy strong>{cart.data.supplierName}</Copy>
+                <View style={styles.feature}>
+                  <DetailRow
+                    icon="store"
+                    title={isolate(cart.data.supplierName ?? '')}
+                    subtitle={t('basketCounts', {
+                      items: number(cart.data.lines.length),
+                      packs: number(cart.data.lines.reduce((sum, item) => sum + item.packs, 0)),
+                    })}
+                  />
+                  {!comparing && <Copy muted>{t('cartHint')}</Copy>}
+                </View>
                 {cart.data.lines.map((line) => (
                   <View key={line.offerId} style={styles.card}>
-                    <Copy strong>{line.productName}</Copy>
+                    <DetailRow icon="pack" title={isolate(line.productName)} />
                     <Copy>
                       {t('basketLine', {
                         variant: line.variantName,
@@ -849,7 +893,13 @@ export function Cart({
                       })}
                     </Copy>
                     <CartQuantity
-                      key={line.packs}
+                      draft={
+                        edits[line.offerId]?.original === line.packs ? edits[line.offerId].draft : String(line.packs)
+                      }
+                      setDraft={(draft) => {
+                        setEdits((prev) => ({ ...prev, [line.offerId]: { original: line.packs, draft } }));
+                        setComparison(undefined);
+                      }}
                       packs={line.packs}
                       unit={unit(line.saleUnit)}
                       busy={busy}
@@ -857,7 +907,8 @@ export function Cart({
                     />
                   </View>
                 ))}
-                <Copy strong>{t('deliveryAddress')}</Copy>
+                {dirty && <Copy strong>{t('saveBeforeQuote')}</Copy>}
+                <Heading section title={t('deliveryAddress')} />
                 <Button icon="map" label={t('addresses')} light disabled={busy} onPress={onAddresses} />
                 <Result result={addresses} cached={!!addresses.data}>
                   {addresses.data?.length === 0 && <Copy muted>{t('addAddressFirst')}</Copy>}
@@ -882,13 +933,13 @@ export function Cart({
                     <Button
                       icon="calculate"
                       label={t('calculateTotal')}
-                      disabled={busy || !addressId}
+                      disabled={busy || dirty || !addressId}
                       onPress={createQuote}
                     />
                     <TextAction
                       icon="compare"
                       label={t('comparisonTab')}
-                      disabled={busy || !addressId}
+                      disabled={busy || dirty || !addressId}
                       onPress={onCompare}
                     />
                   </>
@@ -898,7 +949,7 @@ export function Cart({
                     icon="compare"
                     label={t('compareBasket')}
                     light
-                    disabled={busy || !addressId}
+                    disabled={busy || dirty || !addressId}
                     onPress={() =>
                       void run(async () => {
                         if (!addressId) return;
@@ -926,9 +977,29 @@ export function Cart({
                         })}
                       </Copy>
                       <Copy muted>{t('expires', { date: date(option.expiresAt) })}</Copy>
+                      <OfferSheet supplier={option.supplierName}>
+                        {option.lines.map((item) => (
+                          <View key={item.offerId} style={styles.inset}>
+                            <Copy strong>
+                              {isolate(item.productName)} · {isolate(item.variantName)}
+                            </Copy>
+                            <MoneyRow
+                              label={number(item.packs) + ' × ' + unit(item.saleUnit, item.packs)}
+                              value={item.totalMinor}
+                            />
+                          </View>
+                        ))}
+                        <MoneyRow label={t('goodsLabel')} value={option.totals.merchandiseMinor} />
+                        <MoneyRow label={t('taxLabel')} value={option.totals.taxMinor} />
+                        <MoneyRow
+                          label={t('shippingLabel', { days: dayCount(option.deliveryDays) })}
+                          value={option.totals.shippingMinor}
+                        />
+                        <DeliveredTotal value={option.totals.totalMinor} />
+                      </OfferSheet>
                     </View>
                   ))}
-                {addressId && (
+                {!dirty && addressId && (
                   <BasketRecommendations
                     key={`${addressId}:${cart.data.revision}`}
                     addressId={addressId}
@@ -967,6 +1038,8 @@ export function Cart({
 }
 
 function CartQuantity({
+  draft,
+  setDraft,
   packs,
   unit,
   busy,
@@ -975,23 +1048,17 @@ function CartQuantity({
   packs: number;
   unit: string;
   busy: boolean;
+  draft: string;
+  setDraft: (value: string) => void;
   onSave: (packs: number) => void;
 }) {
   const { t } = useLocale();
   const { styles } = useTheme();
-  const [draft, setDraft] = useState(String(packs));
+
   const count = wholeNumber(draft, 10000, 1);
   return (
     <>
-      <Field
-        label={t('packQuantity', { unit })}
-        keyboardType="number-pad"
-        ltr
-        value={draft}
-        onChangeText={setDraft}
-        editable={!busy}
-        maxLength={5}
-      />
+      <PackField unit={unit} value={draft} change={setDraft} busy={busy} />
       <View style={styles.row}>
         <Button
           icon="check"
@@ -1002,6 +1069,9 @@ function CartQuantity({
             if (count !== undefined) onSave(count);
           }}
         />
+        {count !== packs && (
+          <Button light icon="cancel" disabled={busy} label={t('resetCount')} onPress={() => setDraft(String(packs))} />
+        )}
         <Button icon="delete" label={t('removeLine')} light disabled={busy} onPress={() => onSave(0)} />
       </View>
     </>

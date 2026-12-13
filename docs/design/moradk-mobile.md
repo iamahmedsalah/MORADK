@@ -20,6 +20,8 @@ The [screen coverage matrix](mobile-screen-coverage.md) maps all 53 Soft Glass f
 
 ## Buyer design system plan
 
+The [mobile UI/UX plan before Live Test](mobile-ui-ux-before-live-test.md) defines the shared component system, the phone comparison layout, and the connected backend work for Egyptian Arabic search and voice.
+
 The Android voice screenshot shows the Home title above the Voice search title, with Back and Cart taking another row. The dedicated voice view should have one screen title, a back control and a single primary action for the current step. The main shopping tabs remain Home, Departments, Cart, Orders and Account. Preserve the MORADK mark, Cairo typography and the existing blue and mint palette. Use the shopping reference for navigation and discovery patterns within MORADK’s own visual identity.
 
 ### Shared tokens and components

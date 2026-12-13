@@ -16,7 +16,7 @@ This review maps the supplied hybrid recommendation ADR and backend checklist to
 | 10–11 · Operations | Approval, audit, outbox and in-app notifications are live. | Pilot operations and external mail delivery still need staging evidence. |
 | 12 · Voice | The buyer catalog records bounded audio, supports editable text, surfaces ambiguous matches and requires explicit offer and pack confirmation. | Verify both phone platforms and evaluate transcription on representative Egyptian Arabic recordings. |
 | 13–14 · Learning | Data readiness and an offline time-split popularity baseline are implemented. | Use eligible real orders before training and evaluating the flagged modules. |
-| 15 · Release | Every published operation passes local success and response-schema checks. Protected routes have access checks, and the release smoke compares the full served contract. | Provision Live Test and repeat the smoke on its HTTPS origin. Verify providers, devices, representative load and off-host restoration. |
+| 15 · Release | Every published operation has local success and response-schema coverage. Protected routes have access checks. The release smoke compares the full contract, and the pilot load command measures health, sign-in capabilities and catalog reads. | Provision Live Test and repeat the smoke and load checks on its HTTPS origin. Verify providers, devices, representative commerce traffic and off-host restoration. |
 
 The attached examples use cursor pagination, a global localized error body and Alexandria fixtures. The running app uses offset pagination, stable error codes with request IDs in headers, and Dokki/Giza fixtures. Route aliases or breaking response changes need a client migration. Pilot geography is a release decision.
 

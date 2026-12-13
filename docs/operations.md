@@ -88,6 +88,18 @@ Run the smoke from the source revision used to build the deployed API. It compar
 
 Staging logs the generated `X-Request-Id`, route template, method, status and elapsed time. Search the API logs for the request ID printed by the smoke test. Monitor database connections, outbox lag, failed account mail, latency and 5xx responses during rollout. Use an authorized synthetic account for the staging purchase, recovery and deletion checks. Verify Android Google login and iOS Google login, Face ID and Touch ID on signed development builds before switching on public signup. The iOS release keeps Google sign-in behind the existing native development gate while the equivalent login requirement is open. Register the deployed `/account-deletion` URL in Play Console when submitting. [Apple account deletion](https://developer.apple.com/support/offering-account-deletion-in-your-app/) · [Apple login services](https://developer.apple.com/app-store/review/guidelines/#login-services) · [Google Play account deletion](https://support.google.com/googleplay/android-developer/answer/13327111)
 
+### Run the pilot load check
+
+Run this after the release smoke against an authorized Live Test origin or a local API with synthetic data. The command issues 20 GET requests per operation with up to five concurrent requests.
+
+```powershell
+pnpm pilot:load http://127.0.0.1:4000
+```
+
+For an authenticated catalog sample, set `MORADK_LOAD_BUYER_TOKEN` for the current shell to an access token from an approved synthetic buyer. The token is only sent to catalog search. The report contains success counts, error categories and client-observed p50 and p95 times per operation. A failed request makes the command exit with a nonzero status. Optional arguments after the origin set the request count per operation and concurrency.
+
+Record the fixture size, build, sample count and latency budget with each rehearsal. The check covers health, sign-in capabilities and optionally catalog search. Run separate commerce and provider rehearsals for checkout, worker delivery and external services.
+
 ## PostgreSQL backup and restore
 
 From a PostgreSQL client host, create a custom-format backup and copy the encrypted archive to off-host storage. Use a fresh database on an isolated target for the restore. Stop application writes while capturing the reference summary for a rehearsal, and keep workers and email configuration disabled on the restored target. Compare summaries before exercising the application. [PostgreSQL restore documentation](https://www.postgresql.org/docs/17/app-pgrestore.html)

@@ -10,9 +10,9 @@ For the preview, set `EXPO_PUBLIC_UI_PREVIEW=true` in `apps/mobile/.env`. Run `p
 | Addresses | Account → Delivery addresses | Live |
 | Basket | Compare → change quantities and select an address | Live |
 | Cart | Products → Cart | Live |
-| Checkout | Cart → Calculate total | Live |
+| Checkout | Cart → Calculate total. Also available offline via Screen preview → Product to checkout | Live |
 | Compare | Compare → Compare basket totals, or Product details → pick variant | Live |
-| CompareAll | Screen preview → Comparison strategies → Allow more than one supplier | Preview |
+| CompareAll | Screen preview → Comparison strategies → Review offer. Compare the three single-supplier offers. Split checkout remains deferred. | Preview |
 | CompareDark | Compare with dark appearance | Variant |
 | CompareEn | Compare with English selected | Variant |
 | Conflict | Checkout → quote, offer, or availability conflict | Live |
@@ -34,7 +34,7 @@ For the preview, set `EXPO_PUBLIC_UI_PREVIEW=true` in `apps/mobile/.env`. Run `p
 | Forgot | Sign in → Forgot password | Live |
 | HomeDark | Buyer Products with dark appearance | Variant |
 | HomeEn | Buyer Products with English selected | Variant |
-| Infeasible | No eligible suppliers in Compare. Reproduce under Comparison strategies. | Live |
+| Infeasible | No eligible suppliers in Compare. Reproduce under Comparison strategies → Outside delivery area. | Live |
 | Kit | Screen preview → Soft Glass components in light appearance | Preview |
 | KitDark | Soft Glass components in dark appearance | Variant |
 | Loading | Startup and signup options use the centered SVG. Lists use skeletons. | Live |
@@ -45,7 +45,7 @@ For the preview, set `EXPO_PUBLIC_UI_PREVIEW=true` in `apps/mobile/.env`. Run `p
 | OrderDetail | Buyer Orders → Order details | Live |
 | Orders | Buyer Orders | Live |
 | Pending | Pending buyer account after sign-in or registration | Live |
-| ProductDetail | Products → Product details. Suggested items are available in Screen preview. | Live |
+| ProductDetail | Products → Product details. Try sample quantities under Screen preview → Product to checkout. | Live |
 | Profile | Buyer Account → Edit business profile | Live |
 | Register | Welcome → Create account. Distributor registration is available in Screen preview. | Live |
 | Rejected | Sign in with a business whose approval is rejected | Live |

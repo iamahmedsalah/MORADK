@@ -4,6 +4,7 @@ import { AppState, View } from 'react-native';
 
 import { basketSnapshotError } from './basket-snapshot';
 import { checkoutQuoteError, compareCheckoutQuote } from './checkout-quote';
+import { DetailRow, MoneyRow, DeliveredTotal } from './commerce-ui';
 import { isolate, useLocale } from './locale';
 import { Heading } from './screens';
 import { useTheme } from './theme';
@@ -30,7 +31,7 @@ export function CheckoutReview({
   onRefresh: () => void;
   onBack: () => void;
 }) {
-  const { t, amount, date, dayCount, number } = useLocale();
+  const { t, amount, date, dayCount, number, unit } = useLocale();
   const { styles } = useTheme();
   const [now, setNow] = useState(Date.now);
   const deadline = Math.min(
@@ -51,6 +52,7 @@ export function CheckoutReview({
     return () => subscription.remove();
   }, []);
 
+  const { lines, totals, address, terms } = quote.snapshot;
   const issue = checkoutQuoteError(quote, addressId, revision, now);
   const showPrice = !issue && !checkingOrder;
   const selected =
@@ -66,24 +68,39 @@ export function CheckoutReview({
       )}
       {showPrice && (
         <>
-          <Copy strong>{isolate(quote.snapshot.supplierName)}</Copy>
-          <Copy>
-            {isolate(quote.snapshot.address.label)} · {isolate(quote.snapshot.address.details)}
-          </Copy>
-          {quote.snapshot.lines.map((line) => (
-            <Copy key={line.offerId}>
-              {isolate(line.productName)} · {isolate(number(line.packs) + ' × ' + amount(line.unitPriceMinor))}
-            </Copy>
+          <View style={styles.inset}>
+            <DetailRow icon="store" title={isolate(quote.snapshot.supplierName)} />
+            <View style={styles.rule} />
+            <DetailRow icon="map" title={isolate(address.label)} subtitle={isolate(address.details)} />
+          </View>
+          <Heading section title={t('reviewItems')} />
+          {lines.map((line) => (
+            <View key={line.offerId} style={styles.inset}>
+              <Copy strong>{isolate(line.productName)}</Copy>
+              <Copy muted>
+                {t('basketLine', {
+                  variant: line.variantName,
+                  packs: number(line.packs),
+                  unit: unit(line.saleUnit, line.packs),
+                  count: number(line.unitsPerPack),
+                })}
+              </Copy>
+              <MoneyRow
+                label={
+                  t('quoteLine', { packs: number(line.packs), price: amount(line.unitPriceMinor) }) +
+                  ' · ' +
+                  t(line.taxIncluded ? 'taxIncluded' : 'beforeTax')
+                }
+                value={line.listedMinor}
+              />
+            </View>
           ))}
-          <Copy>{t('itemSubtotal', { amount: amount(quote.snapshot.totals.merchandiseMinor) })}</Copy>
-          <Copy>{t('taxTotal', { amount: amount(quote.snapshot.totals.taxMinor) })}</Copy>
-          <Copy>
-            {t('delivery', {
-              amount: amount(quote.snapshot.totals.shippingMinor),
-              days: dayCount(quote.snapshot.terms.deliveryDays),
-            })}
-          </Copy>
-          <Copy strong>{t('payableTotal', { amount: amount(quote.snapshot.totals.totalMinor) })}</Copy>
+          <View style={styles.rule} />
+          <MoneyRow label={t('goodsLabel')} value={totals.merchandiseMinor} />
+          <MoneyRow label={t('taxLabel')} value={totals.taxMinor} />
+          {totals.discountMinor > 0 && <MoneyRow label={t('discountLabel')} value={-totals.discountMinor} />}
+          <MoneyRow label={t('shippingLabel', { days: dayCount(terms.deliveryDays) })} value={totals.shippingMinor} />
+          <DeliveredTotal value={totals.totalMinor} cod />
           <Copy muted>{t('expires', { date: date(quote.expiresAt) })}</Copy>
           {selected?.available && selected.items[0] && (
             <View style={styles.card}>

@@ -453,6 +453,20 @@ void test('voice search resolves Arabic and English catalog names for buyer revi
   const joined = await search({ transcript: 'عايز إتْنين كرتونة زيت عباد الشمس وتلات أكياس أرز مصري' }, buyer);
   assert.equal(joined.status, 200);
   assert.deepEqual(summary(joined.data), summary(spoken.data));
+  for (const phrase of ['كارتونة', 'كرتونتين', 'كرتونيتن', '٢ كارتونة', 'اتنين كارتونة']) {
+    const input = phrase + ' زيت عباد الشمس';
+    const typed = await request('/catalog/search?search=' + encodeURIComponent(input), { tokens: buyer });
+    assert.equal(typed.data.items[0]?.id, ids.oil);
+    assert.equal(typed.data.items[0]?.offer?.saleUnit, 'carton');
+    const voice = await search({ transcript: 'عايز ' + input }, buyer);
+    assert.deepEqual(summary(voice.data), [
+      { quantity: phrase === 'كارتونة' ? 1 : 2, unit: 'carton', status: 'matched', ids: [ids.oil] },
+    ]);
+  }
+  const dual = await search({ transcript: 'كرتونتين زيت عباد الشمس وتلات شكاير أرز مصري' }, buyer);
+  assert.deepEqual(summary(dual.data), summary(spoken.data));
+  const packsOnly = await search({ transcript: 'كرتونة كرتونيتن' }, buyer);
+  assert.equal(packsOnly.data.lines[0].status, 'not_found');
   const approximate = await search({ transcript: '٣ كرتونة زيت عباد السمس' }, buyer);
   assert.equal(approximate.data.lines[0].matchType, 'approximate');
   assert.equal(approximate.data.lines[0].quantity, 3);

@@ -2,11 +2,16 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
+import type { Strategy } from './comparison';
+import { ComparisonCards } from './comparison-cards';
+import { sampleOffers } from './comparison-fixture';
 import { useLocale } from './locale';
 import { Heading, OrderBadge, ScreenScroll, StateCard } from './screens';
+import { ShoppingPreview } from './shopping-preview';
 import { Button, Copy, Field, LanguageSettings, Loading, Skeleton, TextAction, wholeNumber } from './ui';
 
 const scenarios = {
+  shopping: ['من المنتج للدفع', 'Product to checkout'],
   voice: ['البحث بالصوت', 'Voice search'],
   match: ['تأكيد الصنف', 'Confirm match'],
   strategies: ['استراتيجيات المقارنة', 'Comparison strategies'],
@@ -76,6 +81,7 @@ function ScenarioScreen({ scenario }: { scenario: Scenario }) {
     <>
       <Heading title={bilingual(scenarios[scenario][0], scenarios[scenario][1])} />
       {(scenario === 'voice' || scenario === 'match') && <VoiceFlow matchOnly={scenario === 'match'} />}
+      {scenario === 'shopping' && <ShoppingPreview />}
       {scenario === 'strategies' && <Strategies />}
       {scenario === 'related' && <Related />}
       {scenario === 'feedback' && <Feedback />}
@@ -170,45 +176,65 @@ function VoiceFlow({ matchOnly }: { matchOnly: boolean }) {
 }
 
 function Strategies() {
-  const { t, amount } = useLocale();
+  const { language } = useLocale();
   const bilingual = usePreviewCopy();
-  const [split, setSplit] = useState(false);
-  const [compare, setCompare] = useState(false);
-  const [selected, setSelected] = useState(0);
-  const options = [
-    [bilingual('موزّع واحد', 'One supplier'), 1245000],
-    [bilingual('أقل سعر', 'Lowest price'), 1186000],
-    [bilingual('أسرع توصيل', 'Fastest delivery'), 1215000],
-  ] as const;
+  const [selected, setSelected] = useState<Strategy>();
+  const [merged, setMerged] = useState(false);
+  const [empty, setEmpty] = useState(false);
+  const offers = sampleOffers(language === 'en');
   return (
-    <StateCard title={bilingual('سلة مقارنة تجريبية', 'Sample comparison basket')} icon="compare">
-      <Copy>{bilingual('زيت عباد الشمس · ٣ كراتين', 'Sunflower oil · 3 cartons')}</Copy>
-      <Copy>{bilingual('أرز مصري · كرتونتان', 'Egyptian rice · 2 cartons')}</Copy>
-      <Button
-        light
-        selected={split}
-        label={bilingual('السماح بأكثر من موزّع', 'Allow more than one supplier')}
-        onPress={() => {
-          setSplit(!split);
-          setCompare(false);
-          setSelected(0);
-        }}
-      />
-      <Button icon="compare" label={t('compareBasket')} onPress={() => setCompare(true)} />
-      {compare && !split && <Copy muted>{t('noBasketOptions')}</Copy>}
-      {compare &&
-        split &&
-        options.map(([name, value], index) => (
+    <>
+      <StateCard title={bilingual('سلة مقارنة تجريبية', 'Sample comparison basket')} icon="compare">
+        <Copy>{bilingual('الدقي · زيت عباد الشمس وأرز مصري', 'Dokki · Sunflower oil and Egyptian rice')}</Copy>
+        <Copy muted>
+          {bilingual(
+            'بيانات تجريبية. تقسيم السلة على عدة موردين غير متاح حاليًا.',
+            'Sample data. Split orders are not available yet.',
+          )}
+        </Copy>
+        <Button
+          light
+          disabled={empty}
+          selected={merged}
+          icon="compare"
+          label={bilingual('نفس العرض هو الأرخص والأسرع', 'Same offer wins on price and speed')}
+          onPress={() => {
+            setMerged(!merged);
+            setSelected(undefined);
+          }}
+        />
+        <Button
+          icon="map"
+          light
+          selected={empty}
+          label={bilingual('عنوان خارج التغطية', 'Outside delivery area')}
+          onPress={() => {
+            setEmpty(!empty);
+            setSelected(undefined);
+          }}
+        />
+        {selected && (
           <Button
-            key={name}
             light
-            selected={index === selected}
-            label={name + ' · ' + amount(value)}
-            onPress={() => setSelected(index)}
+            icon="refresh"
+            label={bilingual('جرّب اختيار تاني', 'Try another choice')}
+            onPress={() => setSelected(undefined)}
           />
-        ))}
-      {compare && split && <Copy strong>{t('payableTotal', { amount: amount(options[selected][1]) })}</Copy>}
-    </StateCard>
+        )}
+      </StateCard>
+      <ComparisonCards
+        key={String(merged) + String(empty)}
+        results={
+          empty
+            ? [{ strategy: 'lowest_total_cost', available: false, unavailableReason: 'NO_FEASIBLE_SINGLE_SUPPLIER' }]
+            : merged
+              ? [offers[0], { ...offers[0], strategy: 'fastest' }]
+              : offers
+        }
+        selected={selected}
+        onChoose={setSelected}
+      />
+    </>
   );
 }
 

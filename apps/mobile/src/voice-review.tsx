@@ -13,7 +13,7 @@ import { isolate, useLocale } from './locale';
 import { Heading, ScreenHeader } from './screens';
 import { session } from './session';
 import { useTheme } from './theme';
-import { Button, Copy, Field, Loading, Problem, TextAction } from './ui';
+import { Button, Copy, InfoBadge, Field, Loading, Problem, TextAction } from './ui';
 import { VoiceLab } from './voice-lab';
 import { useVoiceRecording } from './voice-recording';
 import { selectVoiceTarget } from './voice-target';
@@ -242,19 +242,24 @@ export function VoiceReview({
           {!recordingBusy &&
             lines?.map((line, index) => (
               <View key={index} style={styles.card}>
-                <Copy strong>{line.source}</Copy>
-                {line.quantity !== null && (
-                  <Copy>
-                    {t('voiceSuggestedQuantity', {
-                      quantity: number(line.quantity),
-                      unit: line.unit ? unit(line.unit, line.quantity) : t('voiceUnitUnspecified'),
-                    })}
-                  </Copy>
+                <Copy strong>{isolate(line.source)}</Copy>
+                {line.quantity === null ? (
+                  <InfoBadge warning icon="warning" label={t('reviewVoiceCount')} />
+                ) : (
+                  <View style={styles.row}>
+                    <InfoBadge
+                      icon="pack"
+                      label={t('voiceSuggestedQuantity', {
+                        quantity: number(line.quantity),
+                        unit: line.unit ? unit(line.unit, line.quantity) : t('voiceUnitUnspecified'),
+                      })}
+                    />
+                  </View>
                 )}
                 {line.packaging && <Copy muted>{t(line.packaging === 'glass' ? 'voiceGlass' : 'voicePlastic')}</Copy>}
                 {line.size && <Copy muted>{t('voiceRequestedSize', { size: isolate(line.size) })}</Copy>}
                 {line.matchType === 'approximate' ? (
-                  <Copy muted>{t('voiceApproximate')}</Copy>
+                  <InfoBadge warning icon="warning" label={t('voiceApproximate')} />
                 ) : (
                   line.status !== 'matched' && (
                     <Copy muted>{t(line.status === 'ambiguous' ? 'voiceAmbiguous' : 'voiceNoMatch')}</Copy>

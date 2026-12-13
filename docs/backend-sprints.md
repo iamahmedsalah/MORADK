@@ -6,6 +6,8 @@ Update both checklists when sprint or phase scope changes. Add the test commands
 
 The [hybrid recommendation phases](recommendation-phases.md) reconcile the supplied plan with the running backend and link the architecture decision and mobile contract.
 
+The [mobile UI/UX plan before Live Test](design/mobile-ui-ux-before-live-test.md) adds delivery steps and acceptance examples for catalog search, Egyptian Arabic recordings, basket strategy comparisons and phone verification.
+
 | Sprint | Roadmap phases | Status | Deliverable |
 | --- | --- | --- | --- |
 | 0. Foundation and first purchase | 0–4, 9–11 | Done locally | pnpm, Turborepo, NestJS, PostgreSQL SQL migrations, Swagger, Argon2id with legacy upgrade, organization approval, delivery addresses, one-supplier COD checkout, audited fulfillment and the transactional outbox. Google and biometric account flows have separate device and release gates. |
@@ -67,6 +69,8 @@ The [hybrid recommendation phases](recommendation-phases.md) reconcile the suppl
   - [x] Connect the buyer comparison screen to strategy snapshots and explicit selection feedback.
   - [x] Verify that the mobile comparison rejects snapshots with an old cart revision, a different address or a passed expiry. Keep the checkout quote action above the optional comparison.
   - [ ] Confirm release weights and review TOPSIS shadow results on representative pilot baskets.
+  - [x] Share comparison cards between buyer and preview, group identical offers and show price and delivery differences.
+  - [x] Add the scrollable offer sheet, responsive product cards, offer quantity controls, unsaved-cart guard, checkout breakdown and offline Product to checkout scenario.
   - [ ] Verify basket comparison, strategy expiry and selection feedback on physical Android and iPhone devices.
   - [x] Add safe dev configuration validation, structured operational logs, and per-action audit metadata.
   - [x] Display the configuration banner before local dev startup and verify that valid, missing, and invalid settings expose only names and statuses.
@@ -85,6 +89,8 @@ The [hybrid recommendation phases](recommendation-phases.md) reconcile the suppl
   - [ ] Confirm split orders, inventory commitments, cancellation and delivery rules.
   - [ ] Build the bounded Python and OR-Tools MVP allocation and verify it against a deterministic fallback after confirming the allocation constraints.
 - [ ] **Sprint 7 · Arabic voice search**
+  - [x] Cover Egyptian carton spellings and duals in typed discovery and transcript matching.
+  - [ ] Measure held-out bilingual Recall@5 and p95 with five concurrent requests and evaluate real recordings.
   - [x] Add a development-only recording, transcript and product confirmation preview using synthetic input.
   - [x] Add buyer-only transcript matching and numeric quantity suggestions, and verify the generated Swagger contract and PostgreSQL integration tests.
   - [x] Verify buyer access, WAV validation, cloud provider contracts and the transcript-to-catalog flow with test adapters.
@@ -132,6 +138,8 @@ The [hybrid recommendation phases](recommendation-phases.md) reconcile the suppl
   - [x] Deliver supplier SKU rules and bulk listing imports.
   - [ ] Confirm requirements before implementing stock quantities, movements, reservations or scheduled price lists.
 - [ ] **Phase 7 · Search, comparison and scoring**
+  - [ ] Check offer sheet dismissal, focus return, large text and reduced motion on Android and iOS.
+  - [ ] Verify the mobile comparison layout against repeatable cheapest, fastest, balanced and unavailable fixtures.
   - [x] Compare eligible offers with deterministic ranking by payable total, delivery time and offer ID.
   - [x] Compare complete single-supplier baskets using the cart's exact pack configuration.
   - [x] Select Cheapest and Fastest from all eligible single-supplier baskets and return an explicit state for each of the four strategies.
@@ -181,6 +189,7 @@ The [hybrid recommendation phases](recommendation-phases.md) reconcile the suppl
   - [x] Run local lint, format, type, unit, Swagger and PostgreSQL checks.
   - [x] Verify a successful response against the runtime schema for every published API operation. Exercise anonymous rejection and role and buyer-approval checks.
   - [x] Compare the full served OpenAPI document with the generated contract in the pilot smoke script.
+  - [x] Add a bounded pilot load command for health, sign-in capabilities and authenticated catalog reads with aggregate latency and failure reporting.
   - [x] Verify local production-portal smoke, trace correlation and a PostgreSQL backup restoration drill on synthetic data.
   - [x] Add environment validation and restrict operational and audit event fields.
   - [ ] Exercise the deployed staging stack, load checks, device verification, monitoring and off-host restoration before launch.
@@ -249,6 +258,9 @@ Use the [Sprint 5 verification runbook](operations.md#sprint-5-verification) for
 
 ## Sprint 7 acceptance
 
+- December 13, 2026. Shopping UI increment. pnpm check passed with 31 infrastructure and 15 API tests, including pack boundaries and tax-inclusive fixture totals. Graphify resolved OfferSheet, PackField and ShoppingPreview after refresh. Offline Expo exports used a placeholder HTTPS origin. The Android development bundle contained the preview marker and Product to checkout label. Neither was present in the iOS or Android release bundles. Device acceptance remains open.
+- December 13, 2026. The new typed and transcript cases cover كارتونة, كرتونتين, كرتونيتن, ٢ كارتونة and اتنين كارتونة, a two-product request and a pack-only negative. All 30 disposable PostgreSQL tests passed including the API coverage gate. pnpm check passed with 29 infrastructure and 15 API tests. The bilingual mobile fixtures verify three delivered totals and equivalent-offer grouping. Expo exported Android and iOS bundles offline with a placeholder HTTPS API origin. Recorded audio and native UI acceptance remain open.
+- December 13, 2026. A direct parser check reproduced missing quantities and pack types for `كارتونة`, `كرتونتين` and `كرتونيتن` before a product name. The numeric and separate spoken-number controls both returned two cartons. The planned fixes and comparison fixtures are tracked in the [mobile UI/UX plan](design/mobile-ui-ux-before-live-test.md).
 - December 8, 2026. The user reported a successful phone trial of the voice search flow and approved moving on to basket comparison. Device model, OS, recording sample count and per-provider scores were unspecified. Keep the broader recording benchmark and Android/iPhone release checks open.
 - December 8, 2026. Expo selects Deepgram when configured, with Egyptian Arabic as the initial mode. Groq stays selectable. The development lab can send either editable transcript into product review and the mobile timer uses the capture deadline. `pnpm check` passed 36 tests and all 30 integration tests passed against fresh PostgreSQL 17.12, including WAV handling and mocked cloud providers. Android and iOS development bundles exported and `pnpm graphify:update` refreshed the index. Real Egyptian audio accuracy, microphone permissions and product and pack confirmation on physical phones remain open. [Phone acceptance steps](api/MOBILE_CONTRACT.md#verify-voice-search-and-basket-strategies)
 - December 8, 2026. Home and Departments share the catalog search field with an embedded microphone. Voice search and product detail use the compact header with their own Back action. `pnpm check` passed 33 tests, Expo development bundles exported for Android and iOS, and `pnpm graphify:update` refreshed the component index. The local API was stopped during the standalone smoke attempt. Physical-phone acceptance of the layout and voice flow remains open. [Buyer design plan](design/moradk-mobile.md#buyer-design-system-plan)
@@ -274,6 +286,8 @@ Use the [Sprint 5 verification runbook](operations.md#sprint-5-verification) for
 
 ## Phase 15 API acceptance
 
+- December 13, 2026. The current checkout publishes 78 API operations. `pnpm check` passed, including mobile basket and checkout regressions and two tests of `pnpm pilot:load` covering request concurrency, token scope, redirect handling and invalid replies. Graphify was refreshed. [Pilot load procedure](operations.md#run-the-pilot-load-check)
+- December 13, 2026. All 30 PostgreSQL integration tests and all four Python ranking tests passed. The API-only smoke against the local staging configuration matched 78 OpenAPI operations and verified nine anonymous rejections. A separate seeded disposable PostgreSQL database returned 60 successful read responses with five concurrent clients per operation. The observed p95 was 171 ms for health, 28 ms for sign-in capabilities and 27 ms for authenticated catalog search. These measurements describe the local fixture rehearsal. [Pilot smoke and load procedure](operations.md#pilot-release-smoke-test)
 - December 8, 2026. `pnpm generate:api` reproduced OpenAPI and the TypeScript client byte for byte. The API-only smoke matched all 78 published operations against the local API and confirmed `AUTH_REQUIRED` for nine anonymous requests, including both voice providers, catalog search, recommendations and basket strategies. The buyer contract lists the live routes and request states. [Buyer discovery requests](api/MOBILE_CONTRACT.md#buyer-discovery-requests) · [API smoke procedure](operations.md#pilot-release-smoke-test)
 - December 8, 2026. Migration `010` adds indexes for the Phase 10 order and outbox summary and audit cursors. `pnpm check` passed all 32 tests. OpenAPI and the TypeScript client regenerated. `pnpm test:integration` passed 30 tests on fresh PostgreSQL 17.12, including all 77 published operations, role restrictions, queue states, audit pagination with new entries between pages and omission of legacy detail fields. `pnpm graphify:update` refreshed the code graph and a follow-up query resolved the two diagnostics handlers. [Operations diagnostics](operations.md#inspect-pilot-orders-and-queue-health)
 - December 8, 2026. `pnpm check` passed all 29 tests. A fresh disposable PostgreSQL 17.12 database passed all 28 integration cases, including the existing 71-operation contract coverage and the updated spoken-quantity fixtures. A frozen offline pnpm install passed. OpenAPI and the TypeScript client regenerated byte for byte. `pnpm graphify:update` refreshed the local code graph, and a follow-up query resolved the voice parser, mobile review, recording and basket strategy modules. Staging and physical-device acceptance remain open.
@@ -291,7 +305,7 @@ Use the [Sprint 5 verification runbook](operations.md#sprint-5-verification) for
 | Basket ranking and allocation | 6, 7, 8, 9 | Approve ranking weights and compare TOPSIS on representative baskets. Agree inventory commitments, split fulfillment and cancellation before implementing OR-Tools and reservation-aware checkout. |
 | Learned recommendations | 13, 14 | Collect eligible delivered orders, prepare the time splits, compare associations with popularity and evaluate XGBoost before shadow testing. |
 
-Continue Sprint 5 with the Live Test rehearsal. Sprint 7 can gather voice evidence in parallel. Keep the Sprint 6 split-order implementation and Sprint 8 and 9 model training behind their listed dependencies.
+Continue with the bilingual holdout benchmark, native review of the Sprint 6 comparison cards and Sprint 7 recording checks. After the mobile acceptance run, continue Sprint 5 with Live Test provisioning, then run the release smoke and pilot load checks against its HTTPS origin. Keep the Sprint 6 split-order implementation and Sprint 8 and 9 model training behind their listed dependencies.
 
 The user accepted the initial voice-search flow on a physical phone. Continue Phase 7 with the address, quantity, background expiry and checkout checks while the broader Phase 12 accuracy and device checks remain open. Confirm the Phase 7 pilot weights before selecting a default strategy. [Buyer design system plan](design/moradk-mobile.md#buyer-design-system-plan)
 
