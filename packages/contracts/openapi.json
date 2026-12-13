@@ -4692,6 +4692,26 @@
                                 "minLength": 1,
                                 "maxLength": 40
                               },
+                              "rankingWeights": {
+                                "type": "object",
+                                "properties": {
+                                  "costWeightBps": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9999
+                                  },
+                                  "deliveryWeightBps": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9999
+                                  }
+                                },
+                                "required": [
+                                  "costWeightBps",
+                                  "deliveryWeightBps"
+                                ],
+                                "additionalProperties": false
+                              },
                               "fallbackUsed": {
                                 "type": "boolean",
                                 "const": true
@@ -5190,6 +5210,26 @@
                                 "type": "string",
                                 "minLength": 1,
                                 "maxLength": 40
+                              },
+                              "rankingWeights": {
+                                "type": "object",
+                                "properties": {
+                                  "costWeightBps": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9999
+                                  },
+                                  "deliveryWeightBps": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9999
+                                  }
+                                },
+                                "required": [
+                                  "costWeightBps",
+                                  "deliveryWeightBps"
+                                ],
+                                "additionalProperties": false
                               },
                               "fallbackUsed": {
                                 "type": "boolean",

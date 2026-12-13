@@ -1,14 +1,14 @@
 import { expectData, type CatalogSearchProduct } from '@moradk/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Image, View } from 'react-native';
+import { Image, Keyboard, View } from 'react-native';
 
 import { AppIcon } from './icons';
 import { isolate, useLocale } from './locale';
 import { Heading, Result } from './screens';
 import { session } from './session';
 import { useTheme } from './theme';
-import { Button, Copy } from './ui';
+import { Button, Copy, Field } from './ui';
 
 export const recommendationReasons = {
   featured: 'catalogFeatured',
@@ -16,6 +16,75 @@ export const recommendationReasons = {
   similar: 'catalogSimilar',
   complementary: 'catalogComplementary',
 } as const;
+
+export function CatalogSearchBar({
+  value,
+  onChangeText,
+  onSearch,
+  onVoice,
+}: {
+  value: string;
+  onChangeText: (value: string) => void;
+  onSearch: () => void;
+  onVoice: () => void;
+}) {
+  const { t } = useLocale();
+  function search() {
+    Keyboard.dismiss();
+    onSearch();
+  }
+  return (
+    <Field
+      label={t('search')}
+      placeholder={t('searchProduct')}
+      value={value}
+      onChangeText={onChangeText}
+      onSubmitEditing={search}
+      returnKeyType="search"
+      maxLength={80}
+      embeddedActions
+      trailing={
+        <>
+          <Button
+            icon="mic"
+            iconOnly
+            light
+            label={t('voiceSearch')}
+            onPress={() => {
+              Keyboard.dismiss();
+              onVoice();
+            }}
+          />
+          <Button icon="search" iconOnly label={t('search')} onPress={search} />
+        </>
+      }
+    />
+  );
+}
+
+export function DepartmentTiles({
+  categories,
+  onSelect,
+}: {
+  categories: readonly { id: string; name: string; nameEn: string | null }[];
+  onSelect: (id: string) => void;
+}) {
+  const { language } = useLocale();
+  const { styles } = useTheme();
+  return (
+    <View style={styles.productGrid}>
+      {categories.map((category) => (
+        <View key={category.id} style={styles.productTile}>
+          <Button
+            label={language === 'en' ? (category.nameEn ?? category.name) : category.name}
+            light
+            onPress={() => onSelect(category.id)}
+          />
+        </View>
+      ))}
+    </View>
+  );
+}
 
 export function CatalogTile({
   product,
@@ -97,7 +166,7 @@ export function ProductCollections({
   if (result.data?.items.length === 0) return null;
   return (
     <>
-      <Heading title={t(productId ? 'productIdeas' : 'catalogChoices')} />
+      <Heading section title={t(productId ? 'productIdeas' : 'catalogChoices')} />
       <Result result={result} cached={!!result.data}>
         <View style={styles.productGrid}>
           {result.data?.items.map((product) => (

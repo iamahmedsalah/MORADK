@@ -21,10 +21,12 @@ export function VoiceLab({
   audio,
   providers,
   onDiscard,
+  onUseTranscript,
 }: {
   audio: ArrayBuffer;
   providers?: { deepgramEnabled: boolean; groqEnabled: boolean };
   onDiscard: () => void;
+  onUseTranscript: (value: string) => void;
 }) {
   const { t, number } = useLocale();
   const { styles } = useTheme();
@@ -192,6 +194,13 @@ export function VoiceLab({
                     {outcome.result.estimatedCostUsd !== null && (
                       <Copy muted>{t('voiceLabCost', { cost: outcome.result.estimatedCostUsd.toFixed(6) })}</Copy>
                     )}
+                    <Button
+                      light
+                      icon="search"
+                      label={t('voiceLabUseTranscript')}
+                      disabled={busy || !outcome.text.trim()}
+                      onPress={() => onUseTranscript(outcome.text)}
+                    />
                   </>
                 ))}
             </View>

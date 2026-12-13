@@ -1,18 +1,32 @@
-import { ApiError, expectData, type BasketComparison, type Offer, type Order, type Quote } from '@moradk/api-client';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  ApiError,
+  expectData,
+  type BasketComparison,
+  type BasketRecommendation,
+  type Offer,
+  type Order,
+  type Quote,
+} from '@moradk/api-client';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, Keyboard, Modal, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BasketRecommendations } from './basket-recommendations';
-import { CatalogTile, ProductCollections } from './catalog-discovery';
+import { basketStrategyKey } from './basket-snapshot';
+import { Addresses, useAddresses } from './business';
+import { CatalogSearchBar, CatalogTile, DepartmentTiles, ProductCollections } from './catalog-discovery';
+import { checkoutQuoteError, orderConfirmationUncertain } from './checkout-quote';
+import { CheckoutReview } from './checkout-review';
 import { isolate, useLocale } from './locale';
-import { Result, Heading, OrderBadge, StateCard } from './screens';
+import { Result, Heading, OrderBadge, ScreenHeader, ScreenScroll, StateCard } from './screens';
 import { session } from './session';
 import { useTheme } from './theme';
-import { Button, Copy, Field, Loading, Problem, westernDigits, wholeNumber } from './ui';
+import { Button, Copy, Field, Loading, Problem, TextAction, westernDigits, wholeNumber } from './ui';
 import { VoiceReview, type VoiceSuggestion } from './voice-review';
 
 const { api } = session;
+const checkoutConfirmationKey = ['checkout-confirmation'] as const;
 
 export function Pages({
   offset,
@@ -41,20 +55,20 @@ export function Pages({
 }
 
 export function Catalog({
-  onCart,
-  onAddresses,
   departments,
+  onDepartments,
+  registerBack,
 }: {
-  onCart: () => void;
-  onAddresses: () => void;
   departments: boolean;
+  onDepartments: () => void;
+  registerBack: (action: () => void) => () => void;
 }) {
-  const { t, language, unit } = useLocale();
+  const { t, language, number, unit } = useLocale();
   const { styles } = useTheme();
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
   const [suggest, setSuggest] = useState('');
-  const [offset, setOffset] = useState(0);
+  const [page, setPage] = useState<{ addressId?: string; offset: number }>({ offset: 0 });
   const [product, setProduct] = useState<string>();
   const [voice, setVoice] = useState(false);
   const [categoryId, setCategory] = useState<string>();
@@ -63,14 +77,33 @@ export function Catalog({
   const [brandDraft, setBrandDraft] = useState('');
   const [availableOnly, setAvailableOnly] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [addressBook, setAddressBook] = useState(false);
   const addresses = useAddresses();
   const savedAddress = addresses.data?.find((address) => address.isDefault) ?? addresses.data?.[0];
   const addressId = savedAddress?.id;
-  const narrow = !!search || !!categoryId || !!brandId || !!saleUnit || availableOnly;
+  const addressChanged = page.addressId !== addressId;
+  if (addressChanged) {
+    setPage({ addressId, offset: 0 });
+    if (!addressId && availableOnly) setAvailableOnly(false);
+  }
+  const offset = addressChanged ? 0 : page.offset;
+  const inArea = !!addressId && availableOnly;
+  const filterCount = [categoryId, brandId, saleUnit, inArea].filter(Boolean).length;
+  const narrow = !!search || filterCount > 0;
+  const showProducts = narrow || (!addressId && !departments && !addresses.isPending);
+  const browsing = !product && !voice && !addressBook;
+  const showSuggestions = browsing && suggest.length >= 2 && suggest !== search && suggest === draft.trim();
+
+  useEffect(() => {
+    if (!product && !voice) return;
+    return registerBack(product ? () => setProduct(undefined) : () => setVoice(false));
+  }, [registerBack, product, voice]);
+
   useEffect(() => {
     const timer = setTimeout(() => setSuggest(draft.trim()), 250);
     return () => clearTimeout(timer);
   }, [draft]);
+
   const facets = useQuery({
     queryKey: ['catalog-facets'],
     staleTime: 60000,
@@ -78,15 +111,15 @@ export function Catalog({
   });
   const suggestions = useQuery({
     queryKey: ['catalog-suggestions', suggest, addressId],
-    enabled: suggest.length >= 2 && suggest !== search && suggest === draft.trim() && !product && !voice,
+    enabled: showSuggestions,
     queryFn: async ({ signal }) =>
       expectData(
         await api.GET('/catalog/search/suggestions', { signal, params: { query: { search: suggest, addressId } } }),
       ),
   });
   const catalog = useQuery({
-    queryKey: ['catalog-search', search, offset, categoryId, brandId, saleUnit, availableOnly, addressId],
-    enabled: !product && !voice && (narrow || (!addressId && !departments)),
+    queryKey: ['catalog-search', search, offset, categoryId, brandId, saleUnit, inArea, addressId],
+    enabled: browsing && showProducts,
     queryFn: async ({ signal }) =>
       expectData(
         await api.GET('/catalog/search', {
@@ -99,119 +132,144 @@ export function Catalog({
               brandId,
               saleUnit,
               addressId,
-              availableOnly: availableOnly && addressId ? 'true' : undefined,
+              availableOnly: inArea ? 'true' : undefined,
             },
           },
         }),
       ),
   });
-  const submit = () => {
+
+  function setOffset(value: number) {
+    setPage({ addressId, offset: value });
+  }
+  function submit() {
     setOffset(0);
     setSearch(draft.trim());
-  };
+  }
+  function chooseCategory(id?: string) {
+    setCategory(id === categoryId ? undefined : id);
+    setOffset(0);
+  }
+  function clearFilters() {
+    setCategory(undefined);
+    setBrand(undefined);
+    setSaleUnit(undefined);
+    setAvailableOnly(false);
+    setBrandDraft('');
+    setOffset(0);
+  }
+  function clearSearch() {
+    setSearch('');
+    setDraft('');
+    setOffset(0);
+  }
+  function openAddresses() {
+    Keyboard.dismiss();
+    setAddressBook(true);
+  }
+  function openProduct(id: string) {
+    Keyboard.dismiss();
+    setProduct(id);
+  }
+
   if (product)
     return (
-      <ProductDetail
-        key={product}
-        id={product}
-        addressId={addressId}
-        onProduct={setProduct}
-        onBack={() => setProduct(undefined)}
-      />
+      <ScreenScroll key={product}>
+        <ProductDetail
+          id={product}
+          addressId={addressId}
+          onProduct={openProduct}
+          onBack={() => setProduct(undefined)}
+        />
+      </ScreenScroll>
     );
   if (voice)
     return (
-      <>
-        <View style={styles.row}>
-          <Button icon="back" light label={t('back')} onPress={() => setVoice(false)} />
-          <Button icon="cart" light label={t('cart')} onPress={onCart} />
-        </View>
+      <ScreenScroll key="voice">
         <VoiceReview
+          onBack={() => setVoice(false)}
           renderOffers={(id, suggestion) => (
             <Offers key={id} productId={id} addressId={addressId} suggestion={suggestion} />
           )}
         />
-      </>
+      </ScreenScroll>
     );
-  const selectableBrands = facets.data?.brands.filter((item) =>
-    item.name.toLowerCase().includes(brandDraft.trim().toLowerCase()),
+
+  const categories = facets.data?.categories ?? [];
+  const brandQuery = brandDraft.trim().toLowerCase();
+  const brands = facets.data?.brands.filter(
+    (item) => item.name.toLowerCase().includes(brandQuery) || item.nameEn?.toLowerCase().includes(brandQuery),
   );
+  const filterLabel = filterCount ? t('activeSearchFilters', { count: number(filterCount) }) : t('searchFilters');
+  const addressLabel = savedAddress
+    ? t('deliveryDestination', { address: isolate(savedAddress.label) })
+    : t('pickAddress');
   return (
-    <>
-      <View style={[styles.row, { justifyContent: 'space-between' }]}>
-        <Button icon="map" light label={savedAddress ? savedAddress.label : t('pickAddress')} onPress={onAddresses} />
-        <Button icon="cart" light label={t('cart')} onPress={onCart} />
-      </View>
-      <Field
-        label={t('searchProduct')}
-        value={draft}
-        onChangeText={setDraft}
-        returnKeyType="search"
-        onSubmitEditing={submit}
-        maxLength={80}
-      />
+    <ScreenScroll key="browse">
+      <ScreenHeader title={t(departments ? 'departments' : 'home')} />
+      <TextAction icon="map" label={addressLabel} onPress={openAddresses} />
+      <CatalogSearchBar value={draft} onChangeText={setDraft} onSearch={submit} onVoice={() => setVoice(true)} />
+      {showSuggestions && (
+        <Result result={suggestions} cached={!!suggestions.data}>
+          {!!suggestions.data?.suggestions.length && (
+            <View style={styles.card}>
+              <Copy strong>{t('searchSuggestions')}</Copy>
+              {suggestions.data.suggestions.map((item) => (
+                <TextAction
+                  key={item.id}
+                  icon="search"
+                  label={language === 'en' ? (item.nameEn ?? item.name) : item.name}
+                  onPress={() => openProduct(item.id)}
+                />
+              ))}
+            </View>
+          )}
+        </Result>
+      )}
       <View style={styles.row}>
-        <Button icon="search" label={t('search')} onPress={submit} />
-        <Button icon="mic" light label={t('voiceSearch')} onPress={() => setVoice(true)} />
+        {narrow && (
+          <View style={styles.headerTitle}>
+            <Heading section title={t('searchResults')} />
+          </View>
+        )}
         <Button
           icon={filtersOpen ? 'collapse' : 'expand'}
           light
-          label={t('searchFilters')}
+          expanded={filtersOpen}
+          label={filterLabel}
           onPress={() => setFiltersOpen(!filtersOpen)}
         />
       </View>
-      {suggest === draft.trim() && suggest !== search && !!suggestions.data?.suggestions.length && (
-        <View style={styles.card}>
-          <Copy strong>{t('searchSuggestions')}</Copy>
-          {suggestions.data.suggestions.map((item) => (
-            <Button
-              key={item.id}
-              icon="search"
-              light
-              label={language === 'en' ? (item.nameEn ?? item.name) : item.name}
-              onPress={() => setProduct(item.id)}
-            />
-          ))}
-        </View>
-      )}
-      <Result result={facets} cached={!!facets.data}>
-        <View style={styles.row}>
-          <Button
-            label={t('allCategories')}
-            selected={!categoryId}
-            light
-            onPress={() => {
-              setCategory(undefined);
-              setOffset(0);
-            }}
-          />
-          {facets.data?.categories.map((item) => (
-            <Button
-              key={item.id}
-              label={language === 'en' ? (item.nameEn ?? item.name) : item.name}
-              selected={categoryId === item.id}
-              light
-              onPress={() => {
-                setCategory(item.id === categoryId ? undefined : item.id);
-                setOffset(0);
-              }}
-            />
-          ))}
-        </View>
-      </Result>
       {filtersOpen && (
         <View style={styles.card}>
-          {addressId && (
+          {filterCount > 0 && <TextAction icon="cancel" label={t('clearSearchFilters')} onPress={clearFilters} />}
+          <Result result={facets} cached={!!facets.data}>
+            <View style={styles.row}>
+              <Button label={t('allCategories')} selected={!categoryId} light onPress={() => chooseCategory()} />
+              {categories.map(({ id, name, nameEn }) => (
+                <Button
+                  key={id}
+                  label={language === 'en' ? (nameEn ?? name) : name}
+                  selected={categoryId === id}
+                  light
+                  onPress={() => chooseCategory(id)}
+                />
+              ))}
+            </View>
+          </Result>
+          {addressId ? (
             <Button
               icon="map"
               label={t('catalogInArea')}
               light
-              selected={availableOnly}
+              selected={inArea}
               onPress={() => {
-                setAvailableOnly(!availableOnly);
+                setAvailableOnly(!inArea);
                 setOffset(0);
               }}
             />
+          ) : (
+            <TextAction icon="map" label={t('pickAddress')} onPress={openAddresses} />
           )}
           <View style={styles.row}>
             <Button
@@ -247,14 +305,14 @@ export function Catalog({
                 setOffset(0);
               }}
             />
-            {selectableBrands?.slice(0, 25).map((item) => (
+            {brands?.slice(0, 25).map(({ id, name, nameEn }) => (
               <Button
-                key={item.id}
-                label={item.name}
-                selected={brandId === item.id}
+                key={id}
+                label={language === 'en' ? (nameEn ?? name) : name}
+                selected={brandId === id}
                 light
                 onPress={() => {
-                  setBrand(item.id === brandId ? undefined : item.id);
+                  setBrand(id === brandId ? undefined : id);
                   setOffset(0);
                 }}
               />
@@ -262,20 +320,50 @@ export function Catalog({
           </View>
         </View>
       )}
-      {narrow && <Heading title={t('searchResults')} />}
-      {!narrow && !departments && addressId && <ProductCollections addressId={addressId} onProduct={setProduct} />}
-      {(narrow || (!addressId && !departments)) && (
+      {!narrow && !filtersOpen && (
+        <Result result={facets} cached={!!facets.data}>
+          {!departments && categories.length > 0 && (
+            <View style={styles.row}>
+              <View style={styles.headerTitle}>
+                <Heading section title={t('departments')} />
+              </View>
+              <TextAction label={t('browseDepartments')} icon="next" onPress={onDepartments} />
+            </View>
+          )}
+          {facets.data && categories.length === 0 && <Copy muted>{t('noDepartments')}</Copy>}
+          {categories.length > 0 && (
+            <DepartmentTiles categories={departments ? categories : categories.slice(0, 6)} onSelect={chooseCategory} />
+          )}
+        </Result>
+      )}
+      {!narrow && !departments && addressId && <ProductCollections addressId={addressId} onProduct={openProduct} />}
+      {showProducts && !narrow && <Heading section title={t('catalogProducts')} />}
+      {showProducts && (
         <Result result={catalog} cached={!!catalog.data}>
-          {catalog.data?.items.length === 0 && <StateCard icon="search" title={t('noProducts')} />}
+          {catalog.data?.items.length === 0 && (
+            <StateCard icon="search" title={t('noProducts')}>
+              {filterCount > 0 && <TextAction label={t('clearSearchFilters')} onPress={clearFilters} />}
+              {!!search && <TextAction label={t('clearSearch')} onPress={clearSearch} />}
+            </StateCard>
+          )}
           <View style={styles.productGrid}>
             {catalog.data?.items.map((item) => (
-              <CatalogTile key={item.id} product={item} select={() => setProduct(item.id)} />
+              <CatalogTile key={item.id} product={item} select={() => openProduct(item.id)} />
             ))}
           </View>
           <Pages offset={offset} next={catalog.data?.nextOffset} change={setOffset} />
         </Result>
       )}
-    </>
+      {addressBook && (
+        <Modal visible onRequestClose={() => setAddressBook(false)}>
+          <SafeAreaView style={styles.screen}>
+            <ScreenScroll>
+              <Addresses onBack={() => setAddressBook(false)} />
+            </ScreenScroll>
+          </SafeAreaView>
+        </Modal>
+      )}
+    </ScreenScroll>
   );
 }
 
@@ -298,15 +386,14 @@ function ProductDetail({
   });
   return (
     <>
-      <Button icon="back" light label={t('back')} onPress={onBack} />
+      <ScreenHeader
+        title={product.data?.name ?? t('productDetails')}
+        subtitle={product.data && `${isolate(product.data.brand)} · ${isolate(product.data.category)}`}
+        onBack={onBack}
+      />
       <Result result={product}>
         {product.data && (
           <>
-            <StateCard
-              title={product.data.name}
-              text={product.data.brand + ' · ' + product.data.category}
-              icon="catalog"
-            />
             <Offers productId={id} addressId={addressId} />
             {addressId && <ProductCollections addressId={addressId} productId={id} onProduct={onProduct} />}
           </>
@@ -582,13 +669,6 @@ function OfferCard(props: { offer: Offer; suggestion?: VoiceSuggestion } | { off
   );
 }
 
-export function useAddresses() {
-  return useQuery({
-    queryKey: ['addresses'],
-    queryFn: async ({ signal }) => expectData(await api.GET('/organizations/current/addresses', { signal })),
-  });
-}
-
 export function Cart({
   comparing,
   onOrder,
@@ -611,11 +691,18 @@ export function Cart({
   });
   const addresses = useAddresses();
   const [address, setAddress] = useState<string>();
-  const [quote, setQuote] = useState<Quote>();
+  const [draftQuote, setDraftQuote] = useState<Quote>();
+  const pendingConfirmation = useQuery<Quote | null>({
+    queryKey: checkoutConfirmationKey,
+    queryFn: skipToken,
+    gcTime: Infinity,
+  }).data;
+  const quote = pendingConfirmation ?? draftQuote;
   const [comparison, setComparison] = useState<BasketComparison>();
   const [expiredComparison, setExpiredComparison] = useState<BasketComparison>();
   const [problem, setProblem] = useState<unknown>();
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const pending = useRef(false);
   const addressId =
     addresses.data?.find((item) => item.id === address)?.id ??
@@ -625,6 +712,9 @@ export function Cart({
       ? comparison
       : undefined;
   const comparisonExpired = basket !== undefined && basket === expiredComparison;
+  const preference =
+    quote &&
+    client.getQueryData<BasketRecommendation>(basketStrategyKey(quote.snapshot.address.id, quote.cartRevision));
 
   useEffect(() => {
     if (!basket?.options.length) return;
@@ -632,6 +722,18 @@ export function Cart({
     const timer = setTimeout(() => setExpiredComparison(basket), Math.max(0, deadline - Date.now()));
     return () => clearTimeout(timer);
   }, [basket]);
+
+  async function refreshCart() {
+    if (pending.current) return;
+    pending.current = true;
+    setRefreshing(true);
+    try {
+      await Promise.all([cart.refetch({ cancelRefetch: false }), addresses.refetch({ cancelRefetch: false })]);
+    } finally {
+      pending.current = false;
+      setRefreshing(false);
+    }
+  }
 
   async function run(action: () => Promise<void>) {
     if (pending.current) return;
@@ -643,9 +745,17 @@ export function Cart({
     } catch (error) {
       if (
         error instanceof ApiError &&
-        ['QUOTE_CHANGED', 'QUOTE_EXPIRED', 'AVAILABILITY_STALE', 'OFFER_CHANGED', 'CART_EMPTY'].includes(error.code)
+        [
+          'QUOTE_CHANGED',
+          'QUOTE_EXPIRED',
+          'QUOTE_NOT_FOUND',
+          'QUOTE_ALREADY_USED',
+          'AVAILABILITY_STALE',
+          'OFFER_CHANGED',
+          'CART_EMPTY',
+        ].includes(error.code)
       ) {
-        setQuote(undefined);
+        setDraftQuote(undefined);
         void cart.refetch();
       }
       setProblem(error);
@@ -655,139 +765,182 @@ export function Cart({
     }
   }
 
+  function createQuote() {
+    if (!addressId) return;
+    void run(async () => {
+      setDraftQuote(expectData(await api.POST('/checkout/quotes', { body: { addressId } })));
+    });
+  }
+
+  function confirmQuote(currentQuote: Quote) {
+    void run(async () => {
+      const previous = client.getQueryData<Quote | null>(checkoutConfirmationKey);
+      if (previous && previous.id !== currentQuote.id) return;
+      if (!previous) {
+        const currentCart = client.getQueryData<{ revision: number }>(['cart']);
+        const issue = checkoutQuoteError(currentQuote, addressId, currentCart?.revision, Date.now());
+        if (issue) throw new ApiError(issue);
+      }
+      client.setQueryData(checkoutConfirmationKey, currentQuote);
+      let order: Order;
+      try {
+        order = expectData(
+          await api.POST('/orders', {
+            params: { header: { 'idempotency-key': 'order:' + currentQuote.id } },
+            body: { quoteId: currentQuote.id },
+          }),
+        );
+      } catch (error) {
+        if (client.getQueryData<Quote | null>(checkoutConfirmationKey)?.id !== currentQuote.id) return;
+        if (error instanceof ApiError && !orderConfirmationUncertain(error.status)) {
+          client.setQueryData(checkoutConfirmationKey, null);
+          if (error.code === 'QUOTE_ALREADY_USED') void client.invalidateQueries({ queryKey: ['orders'] });
+        }
+        throw error;
+      }
+      if (client.getQueryData<Quote | null>(checkoutConfirmationKey)?.id !== currentQuote.id) return;
+      setDraftQuote(undefined);
+      client.setQueryData(checkoutConfirmationKey, null);
+      void Promise.all([
+        client.invalidateQueries({ queryKey: ['cart'] }),
+        client.invalidateQueries({ queryKey: ['orders'] }),
+      ]);
+      onOrder(order);
+    });
+  }
+
   function changePacks(offerId: string, packs: number) {
     void run(async () => {
-      client.setQueryData(
-        ['cart'],
-        expectData(
-          await api.PUT('/cart/lines/{offerId}', {
-            params: { path: { offerId } },
-            body: { packs },
-          }),
-        ),
+      const updated = expectData(
+        await api.PUT('/cart/lines/{offerId}', {
+          params: { path: { offerId } },
+          body: { packs },
+        }),
       );
-      setQuote(undefined);
+      await client.cancelQueries({ queryKey: ['cart'], exact: true });
+      client.setQueryData<typeof updated>(['cart'], (current) =>
+        current && current.revision > updated.revision ? current : updated,
+      );
+      setDraftQuote(undefined);
       setComparison(undefined);
     });
   }
 
   return (
-    <Result result={cart} cached={!!cart.data}>
-      {!cart.data?.lines.length ? (
-        <StateCard title={t('cartEmpty')} icon="cart" />
-      ) : (
-        !quote && (
-          <>
-            <Copy strong>{cart.data.supplierName}</Copy>
-            {cart.data.lines.map((line) => (
-              <View key={line.offerId} style={styles.card}>
-                <Copy strong>{line.productName}</Copy>
-                <Copy>
-                  {t('basketLine', {
-                    variant: line.variantName,
-                    packs: number(line.packs),
-                    unit: unit(line.saleUnit, line.packs),
-                    count: number(line.unitsPerPack),
-                  })}
-                </Copy>
-                <CartQuantity
-                  key={line.packs}
-                  packs={line.packs}
-                  unit={unit(line.saleUnit)}
-                  busy={busy}
-                  onSave={(packs) => changePacks(line.offerId, packs)}
-                />
-              </View>
-            ))}
-            <Copy strong>{t('deliveryAddress')}</Copy>
-            <Button icon="map" label={t('addresses')} light disabled={busy} onPress={onAddresses} />
-            <Result result={addresses} cached={!!addresses.data}>
-              {addresses.data?.length === 0 && <Copy muted>{t('addAddressFirst')}</Copy>}
-              {addresses.data?.map((item) => (
-                <Button
-                  key={item.id}
-                  icon="map"
-                  light
-                  selected={addressId === item.id}
-                  label={isolate(item.label) + ' · ' + isolate(item.details)}
-                  disabled={busy}
-                  onPress={() => {
-                    setAddress(item.id);
-                    setQuote(undefined);
-                    setComparison(undefined);
-                  }}
-                />
-              ))}
-            </Result>
-            {comparing && (
-              <Button
-                icon="compare"
-                label={t('compareBasket')}
-                light
-                disabled={busy || !addressId}
-                onPress={() =>
-                  void run(async () => {
-                    if (!addressId) return;
-                    setComparison(undefined);
-                    setExpiredComparison(undefined);
-                    const result = expectData(await api.POST('/recommendations/basket', { body: { addressId } }));
-                    if (result.cartRevision !== cart.data?.revision) await cart.refetch();
-                    setComparison(result);
-                  })
-                }
-              />
-            )}
-            {comparisonExpired && <Copy muted>{t('expiredComparison')}</Copy>}
-            {basket?.options.length === 0 && <Copy muted>{t('noBasketOptions')}</Copy>}
-            {!comparisonExpired &&
-              basket?.options.map((option) => (
-                <View key={option.supplierId} style={styles.card}>
-                  <Copy strong>
-                    {isolate(option.supplierName)} · {isolate(amount(option.totals.totalMinor))}
-                  </Copy>
-                  <Copy>
-                    {t('delivery', {
-                      amount: amount(option.totals.shippingMinor),
-                      days: dayCount(option.deliveryDays),
-                    })}
-                  </Copy>
-                  <Copy muted>{t('expires', { date: date(option.expiresAt) })}</Copy>
-                </View>
-              ))}
-            {addressId && (
-              <BasketRecommendations
-                key={`${addressId}:${cart.data.revision}`}
-                addressId={addressId}
-                revision={cart.data.revision}
-                disabled={busy}
-                refreshCart={() => void cart.refetch()}
-              />
-            )}
-            {comparing ? (
-              <Button icon="cart" label={t('cart')} disabled={busy} onPress={onCart} />
+    <ScreenScroll refreshing={refreshing} onRefresh={busy ? undefined : () => void refreshCart()}>
+      {!quote && (
+        <>
+          <ScreenHeader title={t(comparing ? 'comparisonTab' : 'cart')} />
+          <Result result={cart} cached={!!cart.data}>
+            {!cart.data?.lines.length ? (
+              <StateCard title={t('cartEmpty')} icon="cart" />
             ) : (
               <>
-                <Button
-                  icon="compare"
-                  light
-                  label={t('comparisonTab')}
-                  disabled={busy || !addressId}
-                  onPress={onCompare}
-                />
-                <Button
-                  icon="calculate"
-                  label={t('calculateTotal')}
-                  disabled={busy || !addressId}
-                  onPress={() =>
-                    void run(async () => {
-                      if (addressId) setQuote(expectData(await api.POST('/checkout/quotes', { body: { addressId } })));
-                    })
-                  }
-                />
+                <Copy strong>{cart.data.supplierName}</Copy>
+                {cart.data.lines.map((line) => (
+                  <View key={line.offerId} style={styles.card}>
+                    <Copy strong>{line.productName}</Copy>
+                    <Copy>
+                      {t('basketLine', {
+                        variant: line.variantName,
+                        packs: number(line.packs),
+                        unit: unit(line.saleUnit, line.packs),
+                        count: number(line.unitsPerPack),
+                      })}
+                    </Copy>
+                    <CartQuantity
+                      key={line.packs}
+                      packs={line.packs}
+                      unit={unit(line.saleUnit)}
+                      busy={busy}
+                      onSave={(packs) => changePacks(line.offerId, packs)}
+                    />
+                  </View>
+                ))}
+                <Copy strong>{t('deliveryAddress')}</Copy>
+                <Button icon="map" label={t('addresses')} light disabled={busy} onPress={onAddresses} />
+                <Result result={addresses} cached={!!addresses.data}>
+                  {addresses.data?.length === 0 && <Copy muted>{t('addAddressFirst')}</Copy>}
+                  {addresses.data?.map((item) => (
+                    <Button
+                      key={item.id}
+                      icon="map"
+                      light
+                      selected={addressId === item.id}
+                      label={isolate(item.label) + ' · ' + isolate(item.details)}
+                      disabled={busy}
+                      onPress={() => {
+                        setAddress(item.id);
+                        setDraftQuote(undefined);
+                        setComparison(undefined);
+                      }}
+                    />
+                  ))}
+                </Result>
+                {!comparing && (
+                  <>
+                    <Button
+                      icon="calculate"
+                      label={t('calculateTotal')}
+                      disabled={busy || !addressId}
+                      onPress={createQuote}
+                    />
+                    <TextAction
+                      icon="compare"
+                      label={t('comparisonTab')}
+                      disabled={busy || !addressId}
+                      onPress={onCompare}
+                    />
+                  </>
+                )}
+                {comparing && (
+                  <Button
+                    icon="compare"
+                    label={t('compareBasket')}
+                    light
+                    disabled={busy || !addressId}
+                    onPress={() =>
+                      void run(async () => {
+                        if (!addressId) return;
+                        setComparison(undefined);
+                        setExpiredComparison(undefined);
+                        const result = expectData(await api.POST('/recommendations/basket', { body: { addressId } }));
+                        if (result.cartRevision !== cart.data?.revision) await cart.refetch();
+                        setComparison(result);
+                      })
+                    }
+                  />
+                )}
+                {comparisonExpired && <Copy muted>{t('expiredComparison')}</Copy>}
+                {basket?.options.length === 0 && <Copy muted>{t('noBasketOptions')}</Copy>}
+                {!comparisonExpired &&
+                  basket?.options.map((option) => (
+                    <View key={option.supplierId} style={styles.card}>
+                      <Copy strong>
+                        {isolate(option.supplierName)} · {isolate(amount(option.totals.totalMinor))}
+                      </Copy>
+                      <Copy>
+                        {t('delivery', {
+                          amount: amount(option.totals.shippingMinor),
+                          days: dayCount(option.deliveryDays),
+                        })}
+                      </Copy>
+                      <Copy muted>{t('expires', { date: date(option.expiresAt) })}</Copy>
+                    </View>
+                  ))}
+                {addressId && (
+                  <BasketRecommendations
+                    key={`${addressId}:${cart.data.revision}`}
+                    addressId={addressId}
+                    revision={cart.data.revision}
+                    disabled={busy}
+                  />
+                )}
+                {comparing && <Button icon="cart" label={t('cart')} disabled={busy} onPress={onCart} />}
               </>
             )}
-          </>
-        )
+          </Result>
+        </>
       )}
       {problem !== undefined && (
         <StateCard title={t('quoteConflict')} icon="refresh">
@@ -796,51 +949,20 @@ export function Cart({
       )}
       {busy && <Loading label={t('working')} />}
       {quote && (
-        <View style={styles.card}>
-          <Heading title={t('checkout')} subtitle={t('cashOnDelivery')} />
-          <Copy strong>{quote.snapshot.supplierName}</Copy>
-          <Copy>
-            {quote.snapshot.address.label} · {isolate(quote.snapshot.address.details)}
-          </Copy>
-          {quote.snapshot.lines.map((line) => (
-            <Copy key={line.offerId}>
-              {isolate(line.productName)} · {isolate(number(line.packs) + ' × ' + amount(line.unitPriceMinor))}
-            </Copy>
-          ))}
-          <Copy>{t('itemSubtotal', { amount: amount(quote.snapshot.totals.merchandiseMinor) })}</Copy>
-          <Copy>{t('taxTotal', { amount: amount(quote.snapshot.totals.taxMinor) })}</Copy>
-          <Copy>
-            {t('delivery', {
-              amount: amount(quote.snapshot.totals.shippingMinor),
-              days: dayCount(quote.snapshot.terms.deliveryDays),
-            })}
-          </Copy>
-          <Copy strong>{t('payableTotal', { amount: amount(quote.snapshot.totals.totalMinor) })}</Copy>
-          <Copy muted>{t('expires', { date: date(quote.expiresAt) })}</Copy>
-          <Button
-            icon="check"
-            label={t('confirmOrder')}
-            busy={busy}
-            onPress={() =>
-              void run(async () => {
-                const order = expectData(
-                  await api.POST('/orders', {
-                    params: { header: { 'idempotency-key': 'order:' + quote.id } },
-                    body: { quoteId: quote.id },
-                  }),
-                );
-                void Promise.all([
-                  client.invalidateQueries({ queryKey: ['cart'] }),
-                  client.invalidateQueries({ queryKey: ['orders'] }),
-                ]);
-                onOrder(order);
-              })
-            }
-          />
-          <Button icon="back" light label={t('backToCart')} disabled={busy} onPress={() => setQuote(undefined)} />
-        </View>
+        <CheckoutReview
+          key={quote.id}
+          quote={quote}
+          addressId={addressId}
+          revision={cart.data?.revision}
+          preference={preference}
+          checkingOrder={!!pendingConfirmation}
+          busy={busy}
+          onConfirm={() => confirmQuote(quote)}
+          onRefresh={createQuote}
+          onBack={() => setDraftQuote(undefined)}
+        />
       )}
-    </Result>
+    </ScreenScroll>
   );
 }
 

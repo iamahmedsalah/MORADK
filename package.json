@@ -19,6 +19,7 @@
     "voice:evaluate": "node infra/voice-evaluate.mjs",
     "recommendations:readiness": "pnpm --filter @moradk/api run recommendations:readiness",
     "recommendations:associations": "pnpm --filter @moradk/api run recommendations:associations",
+    "recommendations:evaluate": "pnpm run build:api && node apps/api/dist/src/recommendation-evaluation.js",
     "ranking:dev": "uv run --project apps/ranking --cache-dir apps/ranking/.uv-cache --locked --no-dev uvicorn ranking:app --app-dir apps/ranking --host 127.0.0.1 --port 4101 --no-access-log",
     "test:ranking": "uv run --project apps/ranking --cache-dir apps/ranking/.uv-cache --locked python -m unittest discover -s apps/ranking",
     "api": "pnpm --filter @moradk/api run start",

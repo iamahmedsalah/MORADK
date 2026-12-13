@@ -1,6 +1,6 @@
 import type { Order } from '@moradk/api-client';
 import { useRef, useState, type ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon, type IconName } from './icons';
 import { useLocale } from './locale';
@@ -8,11 +8,11 @@ import { Glass, useTheme } from './theme';
 import { Button, Copy, Problem, Skeleton } from './ui';
 import { BrandMark, EntryLanguage } from './welcome';
 
-export function Heading({ title, subtitle }: { title: string; subtitle?: string }) {
+export function Heading({ title, subtitle, section }: { title: string; subtitle?: string; section?: boolean }) {
   const { styles } = useTheme();
   return (
     <View style={{ gap: 4 }}>
-      <Text accessibilityRole="header" style={styles.heading}>
+      <Text accessibilityRole="header" style={section ? styles.sectionHeading : styles.heading}>
         {title}
       </Text>
       {subtitle && <Copy muted>{subtitle}</Copy>}
@@ -20,14 +20,47 @@ export function Heading({ title, subtitle }: { title: string; subtitle?: string 
   );
 }
 
-export function ScreenScroll({ children, compact }: { children: ReactNode; compact?: boolean }) {
+export function ScreenHeader({ title, subtitle, onBack }: { title: string; subtitle?: string; onBack?: () => void }) {
+  const { t } = useLocale();
   const { styles } = useTheme();
+  return (
+    <View style={styles.screenHeader}>
+      {onBack && <Button label={t('back')} icon="back" iconOnly light onPress={onBack} />}
+      <View style={styles.headerTitle}>
+        <Heading title={title} subtitle={subtitle} />
+      </View>
+    </View>
+  );
+}
+
+export function ScreenScroll({
+  children,
+  compact,
+  refreshing = false,
+  onRefresh,
+}: {
+  children: ReactNode;
+  compact?: boolean;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+}) {
+  const { colors, styles } = useTheme();
   return (
     <ScrollView
       style={styles.scroll}
       contentContainerStyle={[styles.content, compact && layout.compact]}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
+      refreshControl={
+        onRefresh && (
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
+        )
+      }
     >
       {children}
     </ScrollView>

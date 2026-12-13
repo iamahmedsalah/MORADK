@@ -302,6 +302,8 @@ const strategyResult = z.union([
     rankingMethod: z.literal('weighted'),
     algorithmVersion: z.literal('single-supplier-weighted-v1'),
     rankingPolicyVersion: text(40),
+    // Snapshots saved before the weights were published only have the policy version.
+    rankingWeights: object({ costWeightBps: integer(1, 9999), deliveryWeightBps: integer(1, 9999) }).optional(),
     fallbackUsed: z.literal(true),
     explanation: z.literal('WEIGHTED_COST_AND_DELIVERY'),
   }),

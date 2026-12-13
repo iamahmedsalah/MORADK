@@ -52,6 +52,7 @@ function languageTools(language: Language) {
   const english = language === 'en';
   const locale = english ? 'en-EG' : 'ar-EG';
   const decimals = new Intl.NumberFormat(locale);
+  const percentages = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 });
   const number = (value: number) => decimals.format(value);
 
   return {
@@ -62,6 +63,7 @@ function languageTools(language: Language) {
         values[name] === undefined ? slot : isolate(values[name]),
       ),
     number,
+    percent: (fraction: number) => percentages.format(fraction),
     amount: (minor: number) => egp(minor, locale),
     date: (value: string) => cairoTime(value, 'Africa/Cairo', locale),
     dayCount: (days: number) => {

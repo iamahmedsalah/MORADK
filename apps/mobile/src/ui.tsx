@@ -27,6 +27,7 @@ export function Field({
   label,
   ltr,
   trailing,
+  embeddedActions = false,
   onFocus,
   onBlur,
   ...props
@@ -34,6 +35,7 @@ export function Field({
   label: string;
   ltr?: boolean;
   trailing?: ReactNode;
+  embeddedActions?: boolean;
 }) {
   const { styles, colors } = useTheme();
   const [focused, setFocused] = useState(false);
@@ -55,6 +57,7 @@ export function Field({
         ltr && styles.ltr,
         focused && styles.inputFocused,
         trailing ? { flex: 1, minWidth: 0 } : undefined,
+        embeddedActions && styles.embeddedInput,
         props.style,
       ]}
     />
@@ -63,7 +66,13 @@ export function Field({
     <View style={{ gap: 4 }}>
       <Copy strong>{label}</Copy>
       {trailing ? (
-        <View style={[styles.row, { flexWrap: 'nowrap' }]}>
+        <View
+          style={
+            embeddedActions
+              ? [styles.inputWithActions, focused && styles.inputFocused]
+              : [styles.row, { flexWrap: 'nowrap' }]
+          }
+        >
           {input}
           {trailing}
         </View>
@@ -141,7 +150,9 @@ export function Button({
   light,
   ltr,
   selected,
+  expanded,
   icon,
+  iconOnly,
   busy,
   tab,
 }: {
@@ -152,7 +163,9 @@ export function Button({
   light?: boolean;
   ltr?: boolean;
   selected?: boolean;
+  expanded?: boolean;
   icon?: IconName;
+  iconOnly?: boolean;
   busy?: boolean;
   tab?: boolean;
 }) {
@@ -162,12 +175,13 @@ export function Button({
     <Pressable
       accessibilityRole={tab ? 'tab' : 'button'}
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: unavailable, selected, busy }}
+      accessibilityState={{ disabled: unavailable, selected, busy, expanded }}
       disabled={unavailable}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
         tab && styles.tabButton,
+        iconOnly && styles.iconButton,
         light && styles.buttonLight,
         selected && styles.buttonSelected,
         pressed && styles.buttonPressed,
@@ -179,20 +193,22 @@ export function Button({
       ) : icon ? (
         <AppIcon
           name={icon}
-          size={tab ? 22 : 18}
+          size={tab || iconOnly ? 22 : 18}
           color={tab && selected ? colors.primary : light || selected ? colors.ink : colors.onPrimary}
         />
       ) : null}
-      <Text
-        style={[
-          styles.buttonText,
-          ltr && { writingDirection: 'ltr' },
-          (light || selected) && styles.buttonTextDark,
-          tab && styles.tabText,
-        ]}
-      >
-        {label}
-      </Text>
+      {!iconOnly && (
+        <Text
+          style={[
+            styles.buttonText,
+            ltr && { writingDirection: 'ltr' },
+            (light || selected) && styles.buttonTextDark,
+            tab && styles.tabText,
+          ]}
+        >
+          {label}
+        </Text>
+      )}
     </Pressable>
   );
 }

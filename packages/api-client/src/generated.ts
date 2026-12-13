@@ -3174,6 +3174,10 @@ export interface operations {
                             /** @constant */
                             algorithmVersion: "single-supplier-weighted-v1";
                             rankingPolicyVersion: string;
+                            rankingWeights?: {
+                                costWeightBps: number;
+                                deliveryWeightBps: number;
+                            };
                             /** @constant */
                             fallbackUsed: true;
                             /** @constant */
@@ -3316,6 +3320,10 @@ export interface operations {
                             /** @constant */
                             algorithmVersion: "single-supplier-weighted-v1";
                             rankingPolicyVersion: string;
+                            rankingWeights?: {
+                                costWeightBps: number;
+                                deliveryWeightBps: number;
+                            };
                             /** @constant */
                             fallbackUsed: true;
                             /** @constant */

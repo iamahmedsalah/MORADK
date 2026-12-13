@@ -906,6 +906,7 @@ void test('basket comparison ranks complete exact-pack baskets and matches check
       const weighted = stored.results[2];
       assert.ok(weighted.available && weighted.rankingMethod === 'weighted');
       assert.equal(weighted.rankingPolicyVersion, 'fixture-v1');
+      assert.deepEqual(weighted.rankingWeights, { costWeightBps: 2000, deliveryWeightBps: 8000 });
       assert.equal(weighted.totalCost, '2595.00');
       assert.ok(stored.recommendationId);
       const input = await Promise.race([shadowInput, delay(2000, null, { ref: false })]);
@@ -921,6 +922,16 @@ void test('basket comparison ranks complete exact-pack baskets and matches check
       });
       // The first app has no policy and reads the versioned result from PostgreSQL.
       assert.deepEqual((await request(`/recommendations/${stored.recommendationId}`, { tokens: buyer })).data, stored);
+      await db.query(
+        `UPDATE recommendation_snapshots SET payload = payload #- '{results,2,rankingWeights}' WHERE id = $1`,
+        [stored.recommendationId],
+      );
+      const legacy = await request(`/recommendations/${stored.recommendationId}`, { tokens: buyer });
+      assert.equal(legacy.status, 200);
+      const legacyWeighted = routes.basketStrategies.response.parse(legacy.data).results[2];
+      assert.ok(legacyWeighted.available && legacyWeighted.rankingMethod === 'weighted');
+      assert.equal(legacyWeighted.rankingWeights, undefined);
+      assert.equal(legacyWeighted.rankingPolicyVersion, 'fixture-v1');
     } finally {
       await weightedApp.close();
     }
@@ -1178,6 +1189,10 @@ void test('atomic COD order, key replay, cross-organization authorization and su
   const first = routes.place.response.parse(submissions[0].data);
   orderId = first.id;
   for (const submission of submissions) assert.deepEqual(submission.data, first);
+  await db.query("UPDATE checkout_quotes SET expires_at = now() - interval '1 minute' WHERE id = $1", [priced.data.id]);
+  const retryAfterExpiry = await place(buyer, priced.data.id, key);
+  assert.equal(retryAfterExpiry.status, 201);
+  assert.deepEqual(retryAfterExpiry.data, first);
   assert.equal((await place(buyer, ids.tea, key)).data.code, 'IDEMPOTENCY_MISMATCH');
   assert.equal((await place(buyer, priced.data.id, 'other-order-key')).data.code, 'QUOTE_ALREADY_USED');
   assert.equal((await db.query('SELECT 1 FROM orders WHERE quote_id = $1', [priced.data.id])).rowCount, 1);

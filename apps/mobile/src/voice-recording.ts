@@ -15,9 +15,11 @@ type Recording = {
   timer?: ReturnType<typeof setTimeout>;
 };
 
+type CaptureState = { phase: 'idle' | 'starting' | 'uploading' } | { phase: 'recording'; deadline: number };
+
 export function useVoiceRecording(onTranscript: (value: string) => void, onClip: (audio: ArrayBuffer) => void) {
   const current = useRef<Recording | null>(null);
-  const [phase, setPhase] = useState<Recording['phase'] | 'idle'>('idle');
+  const [capture, setCapture] = useState<CaptureState>({ phase: 'idle' });
   const [error, setError] = useState<unknown>();
   const { stream } = useAudioStream({
     sampleRate: voiceSampleRate,
@@ -42,7 +44,7 @@ export function useVoiceRecording(onTranscript: (value: string) => void, onClip:
       if (recording.phase === 'recording') stream.stop();
       if (recording.phase !== 'starting') {
         current.current = null;
-        setPhase('idle');
+        setCapture({ phase: 'idle' });
       }
       if (interrupted) setError(new ApiError('VOICE_RECORDING_INTERRUPTED'));
     },
@@ -73,7 +75,7 @@ export function useVoiceRecording(onTranscript: (value: string) => void, onClip:
     recording.pcm = undefined;
     clearTimeout(recording.timer);
     recording.phase = 'uploading';
-    setPhase('uploading');
+    setCapture({ phase: 'uploading' });
     try {
       stream.stop();
       if (!pcm.length) throw new ApiError('VOICE_TRANSCRIPT_EMPTY');
@@ -94,7 +96,7 @@ export function useVoiceRecording(onTranscript: (value: string) => void, onClip:
       clearTimeout(recording.timer);
       if (current.current === recording) {
         current.current = null;
-        setPhase('idle');
+        setCapture({ phase: 'idle' });
       }
     }
   }
@@ -103,7 +105,7 @@ export function useVoiceRecording(onTranscript: (value: string) => void, onClip:
     if (current.current) return;
     const recording: Recording = { controller: new AbortController(), target, bytes: 0, phase: 'starting' };
     current.current = recording;
-    setPhase('starting');
+    setCapture({ phase: 'starting' });
     setError(undefined);
     try {
       const { granted } = await requestRecordingPermissionsAsync();
@@ -120,7 +122,7 @@ export function useVoiceRecording(onTranscript: (value: string) => void, onClip:
         throw new ApiError('VOICE_RECORDING_UNAVAILABLE');
       }
       recording.phase = 'recording';
-      setPhase('recording');
+      setCapture({ phase: 'recording', deadline: Date.now() + voiceSeconds * 1000 });
       recording.timer = setTimeout(() => void finish(), voiceSeconds * 1000);
     } catch (failure) {
       if (!recording.controller.signal.aborted) {
@@ -129,10 +131,10 @@ export function useVoiceRecording(onTranscript: (value: string) => void, onClip:
     } finally {
       if (current.current === recording && recording.phase === 'starting') {
         current.current = null;
-        setPhase('idle');
+        setCapture({ phase: 'idle' });
       }
     }
   }
 
-  return { phase, error, start, finish, cancel };
+  return { ...capture, error, start, finish, cancel };
 }

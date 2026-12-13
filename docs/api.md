@@ -48,7 +48,7 @@ When at least one entry is available, the API returns `recommendationId`, `cartR
 
 ### Enable the local weighted fallback
 
-`RECOMMENDATION_RANKING_POLICY` accepts JSON with a `version`, `costWeightBps` and `deliveryWeightBps`. Both weights must be positive integers that total 10,000. Set it in the API process environment or `.env`, then restart the API. Keep it empty to leave Balanced unavailable. This sample is for local verification and carries no default weight.
+`RECOMMENDATION_RANKING_POLICY` accepts JSON with a `version`, `costWeightBps` and `deliveryWeightBps`. Both weights must be positive integers that total 10,000. Set it in the API process environment or `.env`, then restart the API. Keep it empty to leave Balanced unavailable. New Balanced snapshots include the applied basis points in `rankingWeights`. Older snapshots keep their original `rankingPolicyVersion` and can omit `rankingWeights`. The sample below is for local verification.
 
 ```powershell
 $env:RECOMMENDATION_RANKING_POLICY = '{"version":"local-test-v1","costWeightBps":4000,"deliveryWeightBps":6000}'

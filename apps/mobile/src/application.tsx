@@ -5,7 +5,7 @@ import type { Order } from '@moradk/api-client';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { Stack, usePathname, useRouter } from 'expo-router';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -85,6 +85,13 @@ function Workspace({ reduced }: { reduced: boolean }) {
   const [entry, setEntry] = useState<Entry>('welcome');
   const [replayIntro, setReplayIntro] = useState(false);
   const [tab, setTab] = useState<Tab>('home');
+  const catalogBack = useRef<(() => void) | null>(null);
+  const registerCatalogBack = useCallback((action: () => void) => {
+    catalogBack.current = action;
+    return () => {
+      if (catalogBack.current === action) catalogBack.current = null;
+    };
+  }, []);
   const [confirmed, setConfirmed] = useState<Order>();
   const [addressBook, setAddressBook] = useState(false);
   const [email, setEmail] = useState('');
@@ -282,6 +289,7 @@ function Workspace({ reduced }: { reduced: boolean }) {
         setProblem(undefined);
       } else if (security) setSecurity(false);
       else if (addressBook) setAddressBook(false);
+      else if ((tab === 'home' || tab === 'catalog') && catalogBack.current) catalogBack.current();
       else if (tab === 'compare' && me?.approval === 'approved') setTab('cart');
       else if (tab !== 'home' && me?.approval === 'approved') setTab('home');
       else if (!me && (entry === 'login' || entry === 'signup')) go('welcome');
@@ -571,46 +579,48 @@ function Workspace({ reduced }: { reduced: boolean }) {
 
     return (
       <>
-        <ScrollView
-          key={tab}
-          style={styles.scroll}
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-        >
-          <Heading title={t(tab === 'compare' ? 'comparisonTab' : tab === 'catalog' ? 'departments' : tab)} />
-          {(tab === 'home' || tab === 'catalog') && (
-            <Catalog
-              departments={tab === 'catalog'}
-              onCart={() => setTab('cart')}
-              onAddresses={() => setAddressBook(true)}
-            />
-          )}
-          {(tab === 'cart' || tab === 'compare') && (
-            <Cart
-              comparing={tab === 'compare'}
-              onCart={() => setTab('cart')}
-              onCompare={() => setTab('compare')}
-              onAddresses={() => setAddressBook(true)}
-              onOrder={(order) => {
-                if (activeWorkspace.current === workspaceClient) setConfirmed(order);
-              }}
-            />
-          )}
-          {tab === 'orders' && <Orders />}
-          {tab === 'account' && (
-            <>
-              <BusinessProfile me={me} />
-              <Button icon="map" light label={t('addresses')} onPress={() => setAddressBook(true)} />
-              <Button icon="security" light label={t('security')} onPress={() => setSecurity(true)} />
-              <LanguageSettings />
-              {uiPreviewEnabled && (
-                <TextAction icon="catalog" label={t('uiPreview')} onPress={() => router.push('/preview')} />
-              )}
-              <Button icon="next" light label={t('introReplay')} onPress={() => setReplayIntro(true)} />
-              <TextAction icon="logout" label={t('signOut')} onPress={signOut} />
-            </>
-          )}
-        </ScrollView>
+        {tab === 'home' || tab === 'catalog' ? (
+          <Catalog
+            key={tab}
+            departments={tab === 'catalog'}
+            onDepartments={() => setTab('catalog')}
+            registerBack={registerCatalogBack}
+          />
+        ) : tab === 'cart' || tab === 'compare' ? (
+          <Cart
+            key={tab}
+            comparing={tab === 'compare'}
+            onCart={() => setTab('cart')}
+            onCompare={() => setTab('compare')}
+            onAddresses={() => setAddressBook(true)}
+            onOrder={(order) => {
+              if (activeWorkspace.current === workspaceClient) setConfirmed(order);
+            }}
+          />
+        ) : (
+          <ScrollView
+            key={tab}
+            style={styles.scroll}
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+          >
+            {(tab === 'orders' || tab === 'account') && <Heading title={t(tab)} />}
+            {tab === 'orders' && <Orders />}
+            {tab === 'account' && (
+              <>
+                <BusinessProfile me={me} />
+                <Button icon="map" light label={t('addresses')} onPress={() => setAddressBook(true)} />
+                <Button icon="security" light label={t('security')} onPress={() => setSecurity(true)} />
+                <LanguageSettings />
+                {uiPreviewEnabled && (
+                  <TextAction icon="catalog" label={t('uiPreview')} onPress={() => router.push('/preview')} />
+                )}
+                <Button icon="next" light label={t('introReplay')} onPress={() => setReplayIntro(true)} />
+                <TextAction icon="logout" label={t('signOut')} onPress={signOut} />
+              </>
+            )}
+          </ScrollView>
+        )}
         <TabBar
           tabs={tabs}
           selected={tab === 'compare' ? 'cart' : tab}
@@ -633,9 +643,7 @@ function Workspace({ reduced }: { reduced: boolean }) {
       {me && !replayIntro && (
         <Glass style={[styles.header, styles.row]}>
           <BrandMark />
-          <Text accessibilityRole="header" style={styles.brand}>
-            {t('brand')}
-          </Text>
+          <Text style={styles.brand}>{t('brand')}</Text>
         </Glass>
       )}
       {content()}

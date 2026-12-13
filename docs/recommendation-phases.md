@@ -31,10 +31,44 @@ The attached examples use cursor pagination, a global localized error body and A
 | Snapshot and selection | Pass | PostgreSQL fixtures verify buyer isolation, frozen prices, concurrent retries, conflicting selections, cart and delivery-zone changes, expiry and cleanup. |
 | Optional weighted fallback | Pass | Tests verify ranking with synthetic cost and delivery weights, then reload the stored versioned result through an API instance with no policy configured. |
 | TOPSIS shadow comparison | Pass locally | The internal provider ranks the same eligible options. The buyer-visible result remains weighted when the provider agrees, differs, rejects data or is unavailable. |
-| Remaining acceptance | Open | Release weights, representative shadow data, default ranking method, long-term training retention, stock quantities and split solutions. |
+| Mobile comparison freshness | Pass in local tests | The UI scopes options to the selected address and cart revision. It checks expiry at the deadline and again on foreground return. The checkout action stays above the optional comparison. Device verification remains open. |
+| Checkout quote and confirmation | Pass locally | Checkout shows the current supplier and any difference from the saved preference. The mobile guard blocks the first confirmation of an expired or changed quote. Retrying an uncertain confirmation reuses the same quote and key. PostgreSQL verified replay after expiry without another order or outbox event. |
+| Offline ranking evaluation | Pass on synthetic data | The same candidate totals and delivery days are replayed through weighted ranking and Python TOPSIS. A saved JSON dataset can be evaluated with the same command. |
+| Remaining acceptance | Open | Confirm release weights and the default ranking method on representative pilot baskets. Verify strategy expiry and checkout on physical phones. |
 
 Verified December 3, 2026 with the frozen pnpm lockfile, OpenAPI and client generation, `pnpm check` with 20 tests, `pnpm build`, and 24 PostgreSQL integration tests against a fresh migrated and seeded database. The API smoke test loaded Swagger, matched the served spec to the generated file and got HTTP 401 without a buyer session. No schema migration was needed for this read-only increment.
 
 The next Phase 7 increment added migration `008_recommendation_snapshots.sql` with an expiry index and database constraints for the buyer address and first selection. On December 3, 2026, `pnpm check` passed 22 tests, `pnpm build` passed, and all 24 integration tests passed on a fresh PostgreSQL 17.12 database. A separate upgrade from `007` to `008` preserved the existing fixture buyer addresses and passed on a repeat run. Migration `008` was then applied to the configured local development database. The live Swagger page loaded, the served OpenAPI matched the generated file, and anonymous selection returned HTTP 401.
 
 The TOPSIS increment passed four Python tests, 25 workspace checks and 24 native PostgreSQL integration tests on December 3, 2026. The integration fixture verified that NestJS sends the exact eligible totals and configured delivery days while storing the weighted result. A running FastAPI instance returned agreement and disagreement in loopback testing. A repeat after shutdown reported an unavailable provider. Audit records carry the algorithm and outcome with the candidate count. Shadow mode requires an explicitly configured weighted policy and loopback port. No migration is needed. [Run the local comparison](api.md#compare-topsis-locally)
+
+### Compare ranking policies offline
+
+Run `pnpm recommendations:evaluate` from the repository root with the locked ranking dependencies installed. It compares the current weighted selector and Python TOPSIS on eight synthetic baskets. The evaluator runs without an API instance or a database.
+
+| Cost / delivery weight | Same supplier | Largest premium above cheapest (weighted / TOPSIS) | Largest delay above fastest (weighted / TOPSIS) |
+| --- | --- | --- | --- |
+| 40% / 60% | 6 of 8 | EGP 500 / 1,800 | 3 / 1 days |
+| 50% / 50% | 3 of 8 | EGP 170 / 1,800 | 3 / 1 days |
+| 70% / 30% | 4 of 8 | EGP 0 / 500 | 5 / 3 days |
+
+At 40% and 50% cost weights, the slow-outlier basket produced the largest price difference. TOPSIS selected an option that cost EGP 1,800 more and arrived two days sooner than the weighted choice. The weights above are test inputs. Release weights and the default method require representative pilot results.
+
+For a pilot replay, use `pnpm recommendations:evaluate <dataset.json>`. Include two to 100 eligible complete single-supplier options per basket. Use anonymous labels that preserve supplier order when both metrics tie. `totalMinor` is the delivered total in piastres, including tax and delivery. `deliveryDays` is the configured number of days. Cost weights are in basis points and delivery uses the remainder of 10,000.
+
+```json
+{
+  "costWeightsBps": [5000, 7000],
+  "baskets": [
+    {
+      "id": "basket-1",
+      "candidates": [
+        { "id": "supplier-01", "totalMinor": 99000, "deliveryDays": 3 },
+        { "id": "supplier-02", "totalMinor": 105000, "deliveryDays": 1 }
+      ]
+    }
+  ]
+}
+```
+
+For each disagreement, the report subtracts the weighted supplier's total and delivery days from the TOPSIS supplier's values. A positive cost delta means TOPSIS costs more. A negative day delta means TOPSIS arrives sooner. Use the report alongside the [physical-device checkout checks](api/MOBILE_CONTRACT.md#verify-voice-search-and-basket-strategies) for Phase 7 acceptance.

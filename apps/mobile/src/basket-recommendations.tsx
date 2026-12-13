@@ -1,8 +1,9 @@
 import { ApiError, expectData, type BasketRecommendation } from '@moradk/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 
+import { basketSnapshotError, basketStrategyKey } from './basket-snapshot';
 import { isolate, useLocale } from './locale';
 import { Heading } from './screens';
 import { session } from './session';
@@ -16,17 +17,15 @@ export function BasketRecommendations({
   addressId,
   revision,
   disabled,
-  refreshCart,
 }: {
   addressId: string;
   revision: number;
   disabled: boolean;
-  refreshCart: () => void;
 }) {
-  const { t, amount, date, dayCount } = useLocale();
+  const { t, amount, date, dayCount, percent } = useLocale();
   const { styles } = useTheme();
   const client = useQueryClient();
-  const key = ['basket-strategies', addressId, revision] as const;
+  const key = basketStrategyKey(addressId, revision);
   const comparison = useQuery<BasketRecommendation>({
     queryKey: key,
     enabled: !disabled,
@@ -41,29 +40,40 @@ export function BasketRecommendations({
       const result = expectData(
         await api.POST('/recommendations/strategies', { signal, body: { addressId, allowMultipleSuppliers: false } }),
       );
-      if (result.addressId !== addressId || result.cartRevision !== revision)
-        throw new ApiError('RECOMMENDATION_INPUT_CHANGED');
+      const issue = basketSnapshotError(result, addressId, revision, Date.now());
+      if (issue) throw new ApiError(issue);
       return result;
     },
   });
-  const [expired, setExpired] = useState<BasketRecommendation>();
-  const recommendation = comparison.data === expired || comparison.isError ? undefined : comparison.data;
+  const [now, setNow] = useState(Date.now);
+  const [withdrawnId, setWithdrawnId] = useState<string>();
+  const snapshot = comparison.data;
+  const snapshotError =
+    snapshot && basketSnapshotError(snapshot, addressId, revision, Math.max(now, comparison.dataUpdatedAt));
+  const withdrawn = !!snapshot?.recommendationId && snapshot.recommendationId === withdrawnId;
+  const expired = snapshotError === 'RECOMMENDATION_EXPIRED' || withdrawn;
+  const recommendation = disabled || comparison.isError || snapshotError || withdrawn ? undefined : snapshot;
   const [problem, setProblem] = useState<unknown>();
   const [pending, setPending] = useState<Strategy>();
   const request = useRef<AbortController | null>(null);
 
   useEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
-    if (!recommendation?.snapshotExpiresAt) return;
-    const delay = Date.parse(recommendation.snapshotExpiresAt) - Date.now();
-    const timer = setTimeout(
-      () => {
-        setExpired(recommendation);
-      },
-      Math.max(0, delay),
-    );
+    if (!snapshot?.snapshotExpiresAt || expired) return;
+    const deadline = Date.parse(snapshot.snapshotExpiresAt);
+    const timer = setTimeout(() => setNow(Math.max(Date.now(), deadline)), Math.max(0, deadline - Date.now()));
     return () => clearTimeout(timer);
-  }, [recommendation]);
+  }, [snapshot?.snapshotExpiresAt, expired]);
+  useEffect(() => {
+    const foreground = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setNow(Date.now());
+    });
+    return () => foreground.remove();
+  }, []);
+  useEffect(() => {
+    if (comparison.error instanceof ApiError && comparison.error.code === 'RECOMMENDATION_INPUT_CHANGED')
+      void client.invalidateQueries({ queryKey: ['cart'], exact: true });
+  }, [client, comparison.error]);
 
   async function run(kind: Strategy, operation: (signal: AbortSignal) => Promise<void>) {
     if (disabled || request.current) return;
@@ -75,12 +85,13 @@ export function BasketRecommendations({
       await operation(current.signal);
     } catch (error) {
       if (current.signal.aborted) return;
-      if (error instanceof ApiError && error.code === 'RECOMMENDATION_INPUT_CHANGED') refreshCart();
+      if (error instanceof ApiError && error.code === 'RECOMMENDATION_INPUT_CHANGED')
+        void client.invalidateQueries({ queryKey: ['cart'], exact: true });
       if (
         error instanceof ApiError &&
         ['RECOMMENDATION_EXPIRED', 'RECOMMENDATION_INPUT_CHANGED', 'RECOMMENDATION_NOT_FOUND'].includes(error.code)
       ) {
-        setExpired(recommendation);
+        setWithdrawnId(recommendation?.recommendationId ?? undefined);
       }
       setProblem(error);
     } finally {
@@ -91,7 +102,8 @@ export function BasketRecommendations({
 
   async function choose(strategy: Strategy, signal: AbortSignal) {
     if (!recommendation?.recommendationId || !recommendation.snapshotExpiresAt || recommendation.selection) return;
-    if (Date.parse(recommendation.snapshotExpiresAt) <= Date.now()) throw new ApiError('RECOMMENDATION_EXPIRED');
+    const issue = basketSnapshotError(recommendation, addressId, revision, Date.now());
+    if (issue) throw new ApiError(issue);
     const params = { path: { id: recommendation.recommendationId } };
     try {
       const selection = expectData(
@@ -119,19 +131,17 @@ export function BasketRecommendations({
       <Button
         icon="compare"
         light
-        label={t('compareStrategies')}
+        label={t(expired || comparison.isError ? 'refreshStrategies' : 'compareStrategies')}
         busy={comparison.isFetching}
         disabled={disabled || pending !== undefined}
         onPress={() => {
           setProblem(undefined);
-          if (comparison.error instanceof ApiError && comparison.error.code === 'RECOMMENDATION_INPUT_CHANGED')
-            refreshCart();
-          else void comparison.refetch();
+          void comparison.refetch();
         }}
       />
       {problem !== undefined && <Problem error={problem} />}
       {comparison.isError && <Problem error={comparison.error} />}
-      {expired && expired === comparison.data && <Copy muted>{t('expiredComparison')}</Copy>}
+      {expired && problem === undefined && <Copy muted>{t('expiredComparison')}</Copy>}
       {recommendation && (
         <>
           {recommendation.snapshotExpiresAt && (
@@ -139,7 +149,7 @@ export function BasketRecommendations({
           )}
           {recommendation.results.map((option) => (
             <View key={option.strategy} style={styles.card}>
-              <Heading title={t(option.strategy)} />
+              <Heading section title={t(option.strategy)} />
               {option.available ? (
                 <>
                   <Copy>{isolate(option.items[0]?.supplierName ?? '')}</Copy>
@@ -150,6 +160,14 @@ export function BasketRecommendations({
                       days: dayCount(option.deliveryDays),
                     })}
                   </Copy>
+                  {option.strategy === 'balanced' && option.rankingWeights && (
+                    <Copy muted>
+                      {t('basketRankingWeights', {
+                        cost: percent(option.rankingWeights.costWeightBps / 10000),
+                        delivery: percent(option.rankingWeights.deliveryWeightBps / 10000),
+                      })}
+                    </Copy>
+                  )}
                   <Copy muted>{t('availability')}</Copy>
                   {recommendation.selection?.strategy === option.strategy && <Copy strong>{t('strategySaved')}</Copy>}
                   {!recommendation.selection && (

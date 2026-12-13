@@ -4,13 +4,19 @@ import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
 import { isolate, useLocale } from './locale';
-import { useAddresses } from './purchase';
 import { Heading, Result, StateCard, useAction } from './screens';
 import { session } from './session';
 import { useTheme } from './theme';
 import { Button, Copy, Field, Problem, TextAction, westernDigits } from './ui';
 
 const { api } = session;
+
+export function useAddresses() {
+  return useQuery({
+    queryKey: ['addresses'],
+    queryFn: async ({ signal }) => expectData(await api.GET('/organizations/current/addresses', { signal })),
+  });
+}
 
 export function BusinessProfile({ me }: { me: Me }) {
   const { t } = useLocale();

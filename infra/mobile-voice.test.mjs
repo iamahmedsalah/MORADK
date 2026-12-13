@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
+import { selectVoiceTarget } from '../apps/mobile/src/voice-target.ts';
 import { voicePcmLimit, voiceWave } from '../apps/mobile/src/voice-wave.ts';
 
 test('mobile voice produces the canonical mono 16 kHz PCM WAV accepted by the API', () => {
@@ -27,4 +28,20 @@ test('mobile voice accepts 15 seconds and rejects oversized, empty or incomplete
   for (const size of [0, 1, voicePcmLimit + 2]) {
     assert.throws(() => voiceWave(new Uint8Array(size)), RangeError);
   }
+});
+
+test('mobile prefers Deepgram, preserves its language mode and keeps Groq selectable', () => {
+  const both = { deepgramEnabled: true, groqEnabled: true };
+  assert.deepEqual(selectVoiceTarget(both, undefined, 'egyptian_arabic'), {
+    provider: 'deepgram',
+    mode: 'egyptian_arabic',
+  });
+  assert.deepEqual(selectVoiceTarget(both, 'deepgram', 'multilingual'), { provider: 'deepgram', mode: 'multilingual' });
+  assert.deepEqual(selectVoiceTarget(both, 'groq', 'multilingual'), { provider: 'groq', mode: 'egyptian_arabic' });
+  assert.deepEqual(selectVoiceTarget({ ...both, deepgramEnabled: false }, 'deepgram', 'multilingual'), {
+    provider: 'groq',
+    mode: 'egyptian_arabic',
+  });
+  assert.equal(selectVoiceTarget(undefined, undefined, 'egyptian_arabic'), undefined);
+  assert.equal(selectVoiceTarget({ deepgramEnabled: false, groqEnabled: false }, 'groq', 'egyptian_arabic'), undefined);
 });

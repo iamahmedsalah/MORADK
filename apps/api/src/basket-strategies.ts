@@ -14,6 +14,7 @@ export type Strategy = (typeof strategyNames)[number];
 type UnavailableReason = (typeof strategyUnavailableReasons)[number];
 type Basket = Awaited<ReturnType<Catalog['eligibleBasketOptions']>>;
 type Option = Basket['options'][number];
+type RankableOption = Pick<Option, 'deliveryDays'> & { totals: Pick<Option['totals'], 'totalMinor'> };
 
 function egp(minor: number) {
   const value = BigInt(minor);
@@ -64,7 +65,20 @@ function singleSupplier(strategy: 'lowest_total_cost' | 'fastest', option: Optio
   };
 }
 
-function weightedPick(options: Option[], fastest: Option, policy: RecommendationRankingPolicy) {
+// The catalog supplies ascending cost, delivery and supplier order for deterministic ties.
+export function pickFastest<T extends RankableOption>(options: readonly T[]): T | undefined {
+  let fastest = options[0];
+  for (const option of options) {
+    if (option.deliveryDays < fastest.deliveryDays) fastest = option;
+  }
+  return fastest;
+}
+
+export function weightedPick<T extends RankableOption>(
+  options: readonly T[],
+  fastest: T,
+  policy: RecommendationRankingPolicy,
+) {
   const lowestCost = options[0].totals.totalMinor;
   const highestCost = options[options.length - 1].totals.totalMinor;
   const shortest = fastest.deliveryDays;
@@ -73,7 +87,7 @@ function weightedPick(options: Option[], fastest: Option, policy: Recommendation
   const deliveryRange = BigInt(longest - shortest || 1);
   const costWeight = BigInt(policy.costWeightBps) * deliveryRange;
   const deliveryWeight = BigInt(policy.deliveryWeightBps) * costRange;
-  const penalty = (option: Option) =>
+  const penalty = (option: T) =>
     BigInt(option.totals.totalMinor - lowestCost) * costWeight +
     BigInt(option.deliveryDays - shortest) * deliveryWeight;
   return options.reduce((current, option) => (penalty(option) < penalty(current) ? option : current));
@@ -93,6 +107,7 @@ function balanced(
     rankingMethod: 'weighted' as const,
     algorithmVersion: 'single-supplier-weighted-v1' as const,
     rankingPolicyVersion: policy.version,
+    rankingWeights: { costWeightBps: policy.costWeightBps, deliveryWeightBps: policy.deliveryWeightBps },
     fallbackUsed: true as const,
     explanation: 'WEIGHTED_COST_AND_DELIVERY' as const,
   };
@@ -105,12 +120,7 @@ export function basketStrategies(
   rankingPolicy?: RecommendationRankingPolicy,
 ) {
   const validUntil = basket.generatedAt.getTime() + 10 * 60_000;
-  // Catalog sorts all eligible options by total, delivery time and supplier ID.
-  // Keep that order on delivery ties so the cheapest fast option wins.
-  let fastest = basket.options[0];
-  for (const option of basket.options) {
-    if (option.deliveryDays < fastest.deliveryDays) fastest = option;
-  }
+  const fastest = pickFastest(basket.options);
   const results = [
     allowMultipleSuppliers
       ? unavailable('lowest_total_cost', 'OPTIMIZATION_UNAVAILABLE')
