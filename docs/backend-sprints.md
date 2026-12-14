@@ -73,6 +73,7 @@ The [mobile UI/UX plan before Live Test](design/mobile-ui-ux-before-live-test.md
   - [x] Add the scrollable offer sheet, responsive product cards, offer quantity controls, unsaved-cart guard, checkout breakdown and offline Product to checkout scenario.
   - [ ] Verify basket comparison, strategy expiry and selection feedback on physical Android and iPhone devices.
   - [x] Add safe dev configuration validation, structured operational logs, and per-action audit metadata.
+  - [x] Show the four existing test accounts first on local demo sign-in and keep the regular form accessible.
   - [x] Display the configuration banner before local dev startup and verify that valid, missing, and invalid settings expose only names and statuses.
   - [x] Verify the Windows LAN development workflow through Metro, API and portal, and add redacted mobile request tracing.
   - [x] Verify that local Graphify watch refreshes the code index on a saved change. Keep the manual refresh command in the repository workflow.

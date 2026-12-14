@@ -113,7 +113,7 @@ Connect the computer and phone to the same private Wi-Fi. Set `APP_ENV=local` an
 pnpm dev:phone
 ```
 
-The command starts the API, worker, and portal and waits for the API to respond on the LAN before launching the Expo Go QR code. Scan it to open the app. The demo sign-in buttons are enabled by default for this command. It reuses your running PostgreSQL instance and can start the workspace-managed Windows instance when configured. For an independently installed PostgreSQL instance, start its service first. Initialize and seed a fresh database using the local PostgreSQL setup above.
+The command starts the API, worker, and portal and waits for the API to respond on the LAN before launching the Expo Go QR code. Scan it to open the app. The demo sign-in buttons are enabled by default for this command. Open Sign in and select a test account, or choose Use another account for the regular form. Signing out returns to the test account picker during local demo development. It reuses your running PostgreSQL instance and can start the workspace-managed Windows instance when configured. For an independently installed PostgreSQL instance, start its service first. Initialize and seed a fresh database using the local PostgreSQL setup above.
 
 Use `Ctrl+C` to stop Expo and the backend. For separate backend and mobile terminals, start the backend with the following command.
 

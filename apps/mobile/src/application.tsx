@@ -106,13 +106,15 @@ function Workspace({ reduced }: { reduced: boolean }) {
   const [security, setSecurity] = useState(false);
   const [accountAction, setAccountAction] = useState<'recovery' | 'deletion'>();
   const [notice, setNotice] = useState<'deleteComplete' | 'resetComplete' | ''>('');
+  const [manualLogin, setManualLogin] = useState(false);
+  const quickLogin = demoSignInEnabled && !manualLogin;
   const [demoAttempt, setDemoAttempt] = useState<Demo['label']>();
   const [authProgress, setAuthProgress] = useState<'password' | 'google' | 'biometric'>();
   const signingIn = useRef(false);
   const googleOpening = useRef(false);
   const capabilities = useQuery({
     queryKey: ['auth-capabilities'],
-    enabled: !me && (entry === 'login' || entry === 'signup'),
+    enabled: !me && ((entry === 'login' && !quickLogin) || entry === 'signup'),
     queryFn: async ({ signal }) => {
       const controller = new AbortController();
       const cancel = () => controller.abort();
@@ -236,6 +238,7 @@ function Workspace({ reduced }: { reduced: boolean }) {
     setBiometric(false);
     setProblem(undefined);
     setEntry('login');
+    setManualLogin(false);
     setBusy(true);
     void queryClient.cancelQueries();
     queryClient.clear();
@@ -258,6 +261,7 @@ function Workspace({ reduced }: { reduced: boolean }) {
     setSecurity(false);
     setAccountAction(undefined);
     setEntry('login');
+    setManualLogin(!deleted);
     setNotice(deleted ? 'deleteComplete' : 'resetComplete');
     void queryClient.cancelQueries();
     queryClient.clear();
@@ -268,10 +272,11 @@ function Workspace({ reduced }: { reduced: boolean }) {
     }
   }
 
-  function go(next: Entry) {
+  function go(next: Entry, manual = false) {
     setGoogle(undefined);
     setPassword('');
     setProblem(undefined);
+    setManualLogin(manual);
     setEntry(next);
   }
 
@@ -391,7 +396,7 @@ function Workspace({ reduced }: { reduced: boolean }) {
           {capabilities.data && !capabilities.data.emailRegistration && <Copy muted>{t('signupUnavailable')}</Copy>}
           {problem !== undefined && <Problem error={problem} />}
           {googleAction(true)}
-          <TextAction icon="login" disabled={busy} label={t('existingAccount')} onPress={() => go('login')} />
+          <TextAction icon="login" disabled={busy} label={t('existingAccount')} onPress={() => go('login', true)} />
         </ScreenScroll>
       );
     }
@@ -411,96 +416,129 @@ function Workspace({ reduced }: { reduced: boolean }) {
               </Text>
             </View>
           ) : null}
-          {biometric && canUseBiometrics && (
-            <Button
-              icon="biometric"
-              busy={authProgress === 'biometric'}
-              disabled={busy}
-              label={t('biometricUnlock')}
-              onPress={() => void unlock()}
-            />
-          )}
-          <Glass form style={styles.card}>
-            <Copy strong>{t('loginFormTitle')}</Copy>
-            <Field
-              label={t('email')}
-              ltr
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              editable={!busy}
-              value={email}
-              onChangeText={setEmail}
-            />
-            <Field
-              label={t('slug')}
-              ltr
-              autoCapitalize="none"
-              editable={!busy}
-              value={organization}
-              onChangeText={setOrganization}
-            />
-            <PasswordField
-              autoComplete="current-password"
-              editable={!busy}
-              value={password}
-              onChangeText={setPassword}
-            />
-            <TextAction
-              disabled={busy}
-              label={t('forgotPassword')}
-              onPress={() => {
-                setNotice('');
-                setProblem(undefined);
-                setAccountAction('recovery');
-              }}
-            />
-            <Button
-              icon="login"
-              busy={authProgress === 'password'}
-              label={t(authProgress === 'password' ? 'signingIn' : 'signIn')}
-              disabled={busy || !email || !organization || !password}
-              onPress={() => {
-                if (signingIn.current) return;
-                setAuthProgress('password');
-                void signIn(() =>
-                  session.login({ email: email.trim(), organization: organization.trim(), password }),
-                ).finally(() => setAuthProgress(undefined));
-              }}
-            />
-          </Glass>
-          {problem !== undefined && <Problem error={problem} />}
-          {googleAction(false)}
-          {capabilities.isError && (
-            <Button
-              icon="refresh"
-              light
-              label={t('retryAuthOptions')}
-              disabled={busy}
-              onPress={() => void capabilities.refetch()}
-            />
-          )}
-          <TextAction icon="addAccount" label={t('createAccount')} disabled={busy} onPress={() => go('signup')} />
-          {demoSignInEnabled && (
-            <View style={styles.card}>
-              <Copy strong>{t('demoAccounts')}</Copy>
-              <View style={styles.row}>
-                {demos.map(({ label, email, organization }) => (
-                  <Button
-                    key={label}
-                    label={t(label)}
-                    light
-                    disabled={busy}
-                    selected={demoAttempt === label}
-                    onPress={() => {
-                      if (__DEV__)
-                        void signIn(() => session.login({ email, organization, password: 'MoradkLocal!2026' }), label);
-                    }}
-                  />
-                ))}
+
+          {quickLogin ? (
+            <>
+              <View style={styles.card}>
+                <Copy strong>{t('demoAccounts')}</Copy>
+                <View style={{ gap: 8 }}>
+                  {demos.map(({ label, email, organization }) => (
+                    <Button
+                      key={label}
+                      icon={label === 'demoSupplier' ? 'store' : label === 'demoPending' ? 'speed' : 'cart'}
+                      label={t(label)}
+                      light
+                      disabled={busy}
+                      selected={demoAttempt === label}
+                      onPress={() => {
+                        if (__DEV__)
+                          void signIn(
+                            () => session.login({ email, organization, password: 'MoradkLocal!2026' }),
+                            label,
+                          );
+                      }}
+                    />
+                  ))}
+                </View>
+                {demoAttempt && <Loading label={t('demoSigningIn', { account: t(demoAttempt) })} />}
               </View>
-              {demoAttempt && <Loading label={t('demoSigningIn', { account: t(demoAttempt) })} />}
-            </View>
+
+              {problem !== undefined && <Problem error={problem} />}
+              <TextAction
+                icon="login"
+                label={t('otherSignIn')}
+                disabled={busy}
+                onPress={() => {
+                  setProblem(undefined);
+                  setManualLogin(true);
+                }}
+              />
+            </>
+          ) : (
+            <>
+              {demoSignInEnabled && (
+                <TextAction
+                  icon="back"
+                  label={t('demoAccounts')}
+                  disabled={busy}
+                  onPress={() => {
+                    setProblem(undefined);
+                    setPassword('');
+                    setManualLogin(false);
+                  }}
+                />
+              )}
+              {biometric && canUseBiometrics && (
+                <Button
+                  icon="biometric"
+                  busy={authProgress === 'biometric'}
+                  disabled={busy}
+                  label={t('biometricUnlock')}
+                  onPress={() => void unlock()}
+                />
+              )}
+              <Glass form style={styles.card}>
+                <Copy strong>{t('loginFormTitle')}</Copy>
+                <Field
+                  label={t('email')}
+                  ltr
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoComplete="email"
+                  editable={!busy}
+                  value={email}
+                  onChangeText={setEmail}
+                />
+                <Field
+                  label={t('slug')}
+                  ltr
+                  autoCapitalize="none"
+                  editable={!busy}
+                  value={organization}
+                  onChangeText={setOrganization}
+                />
+                <PasswordField
+                  autoComplete="current-password"
+                  editable={!busy}
+                  value={password}
+                  onChangeText={setPassword}
+                />
+                <TextAction
+                  disabled={busy}
+                  label={t('forgotPassword')}
+                  onPress={() => {
+                    setNotice('');
+                    setProblem(undefined);
+                    setAccountAction('recovery');
+                  }}
+                />
+                <Button
+                  icon="login"
+                  busy={authProgress === 'password'}
+                  label={t(authProgress === 'password' ? 'signingIn' : 'signIn')}
+                  disabled={busy || !email || !organization || !password}
+                  onPress={() => {
+                    if (signingIn.current) return;
+                    setAuthProgress('password');
+                    void signIn(() =>
+                      session.login({ email: email.trim(), organization: organization.trim(), password }),
+                    ).finally(() => setAuthProgress(undefined));
+                  }}
+                />
+              </Glass>
+              {problem !== undefined && <Problem error={problem} />}
+              {googleAction(false)}
+              {capabilities.isError && (
+                <Button
+                  icon="refresh"
+                  light
+                  label={t('retryAuthOptions')}
+                  disabled={busy}
+                  onPress={() => void capabilities.refetch()}
+                />
+              )}
+              <TextAction icon="addAccount" label={t('createAccount')} disabled={busy} onPress={() => go('signup')} />
+            </>
           )}
         </ScreenScroll>
       );
