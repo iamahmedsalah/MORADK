@@ -76,12 +76,50 @@ export function StartupLoading({ label }: { label: string }) {
       accessibilityLiveRegion="polite"
       style={[layout.screen, { backgroundColor: dark ? '#0A0E14' : '#F2F4F7' }]}
     >
-      <BrandLoadingMark size={112} />
-      <Text style={{ color: dark ? '#A8B9D0' : '#475569', textAlign: 'center' }}>{label}</Text>
+      <View pointerEvents="none" style={[layout.orbTop, { backgroundColor: dark ? '#172940' : '#D9E9FC' }]} />
+      <View pointerEvents="none" style={[layout.orbBottom, { backgroundColor: dark ? '#164037' : '#D9F2E8' }]} />
+      <View
+        style={[
+          layout.badge,
+          {
+            backgroundColor: dark ? '#141D2C' : '#FFFFFF',
+            borderColor: dark ? '#40506A' : '#D0D8E4',
+          },
+        ]}
+      >
+        <BrandLoadingMark size={84} />
+      </View>
+      <Text style={[layout.title, { color: dark ? '#F8FAFC' : '#0F172A' }]}>مورادك · MORADK</Text>
+      <Text style={[layout.label, { color: dark ? '#A8B9D0' : '#475569' }]}>{label}</Text>
     </View>
   );
 }
 
 const layout = StyleSheet.create({
-  screen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
+  screen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24, overflow: 'hidden' },
+  orbTop: { position: 'absolute', top: -85, right: -72, width: 300, height: 300, borderRadius: 150, opacity: 0.7 },
+  orbBottom: {
+    position: 'absolute',
+    bottom: -100,
+    left: -115,
+    width: 320,
+    height: 320,
+    borderRadius: 160,
+    opacity: 0.65,
+  },
+  badge: {
+    width: 124,
+    height: 124,
+    borderRadius: 34,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.09,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
+  },
+  title: { fontSize: 22, fontWeight: '700', textAlign: 'center', letterSpacing: 0.5 },
+  label: { fontSize: 15, textAlign: 'center' },
 });

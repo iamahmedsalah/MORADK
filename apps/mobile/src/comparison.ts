@@ -31,8 +31,8 @@ export function comparisonGroups(results: ComparisonResult[]) {
       if (result.strategy !== 'best_combination') unavailable.push(result);
       continue;
     }
-    const lines = result.items
-      .toSorted((a, b) => a.offerId.localeCompare(b.offerId))
+    const lines = [...result.items]
+      .sort((a, b) => a.offerId.localeCompare(b.offerId))
       .map((i) => [i.supplierId, i.offerId, i.offerVersion, i.packs, i.lineTotal]);
     const key = JSON.stringify([result.totalCost, result.deliveryCost, result.deliveryDays, lines]);
     const group = groups.get(key) ?? [];

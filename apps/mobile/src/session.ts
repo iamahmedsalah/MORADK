@@ -74,23 +74,57 @@ export const session = createSession(apiUrl, {
 });
 
 if (__DEV__) {
-  console.info('[MORADK mobile] API target', configuredUrl ? 'configured' : metroHost ? 'metro-lan' : 'emulator');
+  const targetLabel = configuredUrl ? 'configured' : metroHost ? 'metro-lan' : 'emulator';
+  console.info(`[MORADK mobile] API target ${targetLabel} (${apiUrl})`);
+  const startedAt = new WeakMap<Request, number>();
+  const elapsed = (request: Request) => {
+    const start = startedAt.get(request);
+    return start === undefined ? '' : ` (${Date.now() - start}ms)`;
+  };
   const trace: Parameters<typeof session.api.use>[0] = {
     onRequest({ request, schemaPath }) {
-      console.info('[MORADK mobile] request', request.method, schemaPath);
+      startedAt.set(request, Date.now());
+      console.info(`[MORADK mobile] -> ${request.method} ${schemaPath}`);
     },
-    onResponse({ request, response, schemaPath }) {
+    async onResponse({ request, response, schemaPath }) {
       const requestId = response.headers.get('x-request-id');
-      const safeId = requestId && /^[0-9a-f-]{36}$/i.test(requestId) ? requestId : undefined;
-      console.info('[MORADK mobile] response', request.method, schemaPath, response.status, safeId ?? '');
+      const safeId = requestId && /^[0-9a-f-]{36}$/i.test(requestId) ? ` req=${requestId}` : '';
+      const statusText = response.statusText ? ` ${response.statusText}` : '';
+      const line = `[MORADK mobile] <- ${response.status}${statusText} ${request.method} ${schemaPath}${elapsed(request)}${safeId}`;
+      if (response.status >= 400) {
+        let detail = '';
+        try {
+          const body = (await response.clone().json()) as {
+            error?: { code?: unknown; message?: unknown };
+            code?: unknown;
+            message?: unknown;
+          };
+          const code =
+            typeof body.error?.code === 'string' ? body.error.code : typeof body.code === 'string' ? body.code : '';
+          const msg =
+            typeof body.error?.message === 'string'
+              ? body.error.message
+              : typeof body.message === 'string'
+                ? body.message
+                : '';
+          if (code || msg) detail = ` | ${[code, msg].filter(Boolean).join(': ')}`;
+        } catch {
+          // Non-JSON error body
+        }
+        console.error(`${line}${detail}`);
+      } else {
+        console.info(line);
+      }
     },
-    onError({ request, schemaPath }) {
-      console.info(
-        '[MORADK mobile]',
-        request.signal.aborted ? 'request cancelled' : 'API unreachable',
-        request.method,
-        schemaPath,
-      );
+    onError({ request, schemaPath, error }) {
+      const reason = request.signal.aborted ? 'ABORT' : 'OFFLINE';
+      const detail = error instanceof Error && error.message ? ` | ${error.message}` : '';
+      const line = `[MORADK mobile] x ${reason} ${request.method} ${schemaPath}${elapsed(request)}${detail}`;
+      if (request.signal.aborted) {
+        console.info(line);
+      } else {
+        console.error(line);
+      }
     },
   };
   session.publicApi.use(trace);

@@ -83,7 +83,14 @@ export function createSession(baseUrl: string, storage?: TokenStorage) {
     const flight = (async () => {
       const refreshToken = tokens?.refreshToken ?? (await storage?.get());
       if (!refreshToken || version !== generation) return false;
-      const result = await publicApi.POST('/auth/refresh', { body: { refreshToken } });
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10000);
+      let result;
+      try {
+        result = await publicApi.POST('/auth/refresh', { body: { refreshToken }, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
       if (result.response.status === 401) {
         if (version === generation) {
           tokens = undefined;

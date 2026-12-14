@@ -1,14 +1,17 @@
 import type { BasketRecommendation, Quote } from '@moradk/api-client';
 import { useEffect, useState } from 'react';
-import { AppState, View } from 'react-native';
+import { AppState, Text, View } from 'react-native';
 
+import { AppHeader } from './app-header';
 import { basketSnapshotError } from './basket-snapshot';
 import { checkoutQuoteError, compareCheckoutQuote } from './checkout-quote';
-import { DetailRow, MoneyRow, DeliveredTotal } from './commerce-ui';
+import { DetailRow, MoneyRow } from './commerce-ui';
+import { AppIcon } from './icons';
 import { isolate, useLocale } from './locale';
+import { MotionCard } from './motion';
 import { Heading } from './screens';
 import { useTheme } from './theme';
-import { Button, Copy } from './ui';
+import { Button, Copy, InfoBadge } from './ui';
 
 export function CheckoutReview({
   quote,
@@ -32,7 +35,7 @@ export function CheckoutReview({
   onBack: () => void;
 }) {
   const { t, amount, date, dayCount, number, unit } = useLocale();
-  const { styles } = useTheme();
+  const { styles, colors } = useTheme();
   const [now, setNow] = useState(Date.now);
   const deadline = Math.min(
     ...[quote.expiresAt, preference?.snapshotExpiresAt]
@@ -59,49 +62,104 @@ export function CheckoutReview({
     showPrice && preference && !basketSnapshotError(preference, quote.snapshot.address.id, quote.cartRevision, now)
       ? preference.results.find((option) => option.strategy === preference.selection?.strategy && option.available)
       : undefined;
+
   return (
-    <View style={styles.card}>
-      <Heading title={t('checkout')} subtitle={t('cashOnDelivery')} />
-      {checkingOrder && <Copy strong>{t('checkoutConfirmationPending')}</Copy>}
-      {issue && !checkingOrder && (
-        <Copy strong>{t(issue === 'QUOTE_EXPIRED' ? 'checkoutQuoteExpired' : 'checkoutCartChanged')}</Copy>
+    <>
+      <AppHeader
+        mode="subpage"
+        title={t(issue && !checkingOrder ? 'checkoutRefreshQuote' : 'checkout')}
+        onBack={busy || checkingOrder ? undefined : onBack}
+      />
+
+      {checkingOrder && (
+        <View style={[styles.alertBanner, { backgroundColor: colors.selected }]}>
+          <InfoBadge icon="speed" tone="info" label={t('checkoutConfirmationPending')} />
+        </View>
       )}
+
+      {issue && !checkingOrder && (
+        <MotionCard>
+          <View style={styles.alertBanner}>
+            <InfoBadge icon="warning" tone="warning" label={t('expiredQuoteBadge')} />
+            <Text style={[styles.strong, { color: colors.warning }]}>
+              {t(issue === 'QUOTE_EXPIRED' ? 'checkoutQuoteExpired' : 'checkoutCartChanged')}
+            </Text>
+          </View>
+          <View style={[styles.card, { marginTop: 12 }]}>
+            <Copy strong>
+              {isolate(quote.snapshot.supplierName)} ·{' '}
+              {t('basketCounts', {
+                items: number(lines.length),
+                packs: number(lines.reduce((sum, item) => sum + item.packs, 0)),
+              })}
+            </Copy>
+            <View style={styles.spread}>
+              <Copy muted>{t('expiredQuotePreviousTotal')}</Copy>
+              <Text style={[styles.strong, styles.muted]}>{isolate(amount(totals.totalMinor))}</Text>
+            </View>
+          </View>
+        </MotionCard>
+      )}
+
       {showPrice && (
         <>
-          <View style={styles.inset}>
-            <DetailRow icon="store" title={isolate(quote.snapshot.supplierName)} />
-            <View style={styles.rule} />
-            <DetailRow icon="map" title={isolate(address.label)} subtitle={isolate(address.details)} />
+          <View style={styles.card}>
+            <DetailRow
+              icon="map"
+              title={`${isolate(address.label)} · ${t('deliveryAddress')}`}
+              subtitle={`${isolate(address.details)} · ${isolate(quote.snapshot.supplierName)}`}
+            />
           </View>
-          <Heading section title={t('reviewItems')} />
-          {lines.map((line) => (
-            <View key={line.offerId} style={styles.inset}>
-              <Copy strong>{isolate(line.productName)}</Copy>
-              <Copy muted>
-                {t('basketLine', {
-                  variant: line.variantName,
-                  packs: number(line.packs),
-                  unit: unit(line.saleUnit, line.packs),
-                  count: number(line.unitsPerPack),
-                })}
-              </Copy>
-              <MoneyRow
-                label={
-                  t('quoteLine', { packs: number(line.packs), price: amount(line.unitPriceMinor) }) +
-                  ' · ' +
-                  t(line.taxIncluded ? 'taxIncluded' : 'beforeTax')
-                }
-                value={line.listedMinor}
-              />
+
+          <View style={styles.card}>
+            <Heading section title={t('reviewItems')} />
+            {lines.map((line) => (
+              <View key={line.offerId} style={styles.inset}>
+                <Copy strong>{isolate(line.productName)}</Copy>
+                <Copy muted>
+                  {t('basketLine', {
+                    variant: line.variantName,
+                    packs: number(line.packs),
+                    unit: unit(line.saleUnit, line.packs),
+                    count: number(line.unitsPerPack),
+                  })}
+                </Copy>
+                <MoneyRow
+                  label={
+                    t('quoteLine', { packs: number(line.packs), price: amount(line.unitPriceMinor) }) +
+                    ' · ' +
+                    t(line.taxIncluded ? 'taxIncluded' : 'beforeTax')
+                  }
+                  value={line.listedMinor}
+                />
+              </View>
+            ))}
+          </View>
+
+          <View style={styles.card}>
+            <Heading section title={t('checkoutQuoteCardTitle')} />
+            <MoneyRow label={t('goodsLabel')} value={totals.merchandiseMinor} />
+            <MoneyRow label={t('taxLabel')} value={totals.taxMinor} />
+            {totals.discountMinor > 0 && <MoneyRow label={t('discountLabel')} value={-totals.discountMinor} />}
+            <MoneyRow label={t('shippingLabel', { days: dayCount(terms.deliveryDays) })} value={totals.shippingMinor} />
+            <View style={styles.rule} />
+            <View style={styles.spread} accessible>
+              <Copy strong>{t('receiptPayable')}</Copy>
+              <Text style={[styles.price, { color: colors.primary }]}>{isolate(amount(totals.totalMinor))}</Text>
             </View>
-          ))}
-          <View style={styles.rule} />
-          <MoneyRow label={t('goodsLabel')} value={totals.merchandiseMinor} />
-          <MoneyRow label={t('taxLabel')} value={totals.taxMinor} />
-          {totals.discountMinor > 0 && <MoneyRow label={t('discountLabel')} value={-totals.discountMinor} />}
-          <MoneyRow label={t('shippingLabel', { days: dayCount(terms.deliveryDays) })} value={totals.shippingMinor} />
-          <DeliveredTotal value={totals.totalMinor} cod />
-          <Copy muted>{t('expires', { date: date(quote.expiresAt) })}</Copy>
+            <Copy muted>{t('expires', { date: date(quote.expiresAt) })}</Copy>
+          </View>
+
+          <View style={styles.alertBanner}>
+            <View style={styles.spread}>
+              <View style={styles.row}>
+                <AppIcon name="cash" color={colors.warning} />
+                <Text style={[styles.strong, { color: colors.warning }]}>{t('dueOnDelivery')}</Text>
+              </View>
+              <InfoBadge icon="cash" tone="warning" label={t('cashOnDelivery')} />
+            </View>
+          </View>
+
           {selected?.available && selected.items[0] && (
             <View style={styles.card}>
               <Copy strong>{t('checkoutSavedStrategy', { strategy: t(selected.strategy) })}</Copy>
@@ -116,6 +174,7 @@ export function CheckoutReview({
           )}
         </>
       )}
+
       {issue && !checkingOrder ? (
         <Button
           icon="refresh"
@@ -127,12 +186,16 @@ export function CheckoutReview({
       ) : (
         <Button
           icon="check"
-          label={t(checkingOrder ? 'checkoutRetryConfirmation' : 'confirmOrder')}
+          label={
+            checkingOrder
+              ? t('checkoutRetryConfirmation')
+              : t('confirmOrderWithTotal', { amount: amount(totals.totalMinor) })
+          }
           busy={busy}
           onPress={onConfirm}
         />
       )}
       <Button icon="back" light label={t('backToCart')} disabled={busy || checkingOrder} onPress={onBack} />
-    </View>
+    </>
   );
 }

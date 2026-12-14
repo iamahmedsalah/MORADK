@@ -7,6 +7,11 @@
     "platforms": ["android", "ios"],
     "orientation": "portrait",
     "icon": "./assets/brand/icon.png",
+    "splash": {
+      "image": "./assets/brand/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FFFFFF"
+    },
     "userInterfaceStyle": "automatic",
     "plugins": [
       "expo-router",

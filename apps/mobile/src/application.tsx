@@ -10,13 +10,15 @@ import { BackHandler, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AccountAction } from './account-action';
-import { Addresses, BusinessProfile } from './business';
+import { AppHeader } from './app-header';
+import { AccountAddressesCard, Addresses, BusinessProfile } from './business';
 import { googleAvailable, googleProof, type GoogleProof } from './google';
-import { useLocale } from './locale';
+import { LanguageTransition } from './language-transition';
+import { isolate, useLocale } from './locale';
 import { MotionScene, useReducedMotion } from './motion';
 import { Cart, Catalog, Orders } from './purchase';
 import { EmailRegistration } from './registration';
-import { AuthHeader, Heading, ScreenScroll, StateCard, TabBar } from './screens';
+import { ScreenScroll, StateCard, TabBar } from './screens';
 import {
   canUseBiometrics,
   demoSignInEnabled,
@@ -28,7 +30,7 @@ import {
 import { GoogleOnboarding, SignInSecurity } from './sign-in-security';
 import { Supplier } from './supplier';
 import { Backdrop, Glass, useTheme } from './theme';
-import { Button, Copy, Field, LanguageSettings, Loading, PasswordField, Problem, TextAction } from './ui';
+import { Button, Copy, Field, InfoBadge, LanguageSettings, Loading, PasswordField, Problem, TextAction } from './ui';
 import { uiPreviewEnabled } from './ui-preview-gate';
 import { BrandMark, Introduction, introductionSeen, saveIntroduction, Welcome } from './welcome';
 
@@ -62,18 +64,18 @@ export function Application() {
   return (
     <SafeAreaView style={styles.screen}>
       <Backdrop />
-      <MotionScene scene={language} direction={direction} reduced={reduced}>
+      <LanguageTransition language={language} direction={direction} reduced={reduced}>
         <QueryClientProvider client={queryClient}>
           {fonts || fontError ? <Workspace reduced={reduced} /> : <Loading centered />}
         </QueryClientProvider>
-      </MotionScene>
+      </LanguageTransition>
     </SafeAreaView>
   );
 }
 
 function Workspace({ reduced }: { reduced: boolean }) {
-  const { t, direction } = useLocale();
-  const { styles } = useTheme();
+  const { t, amount, direction, number } = useLocale();
+  const { styles, colors } = useTheme();
   const router = useRouter();
   const pathname = usePathname();
   const [me, setMe] = useState<Me>();
@@ -85,6 +87,8 @@ function Workspace({ reduced }: { reduced: boolean }) {
   const [entry, setEntry] = useState<Entry>('welcome');
   const [replayIntro, setReplayIntro] = useState(false);
   const [tab, setTab] = useState<Tab>('home');
+  const [openVoiceOnHome, setOpenVoiceOnHome] = useState(false);
+  const [refreshingApproval, setRefreshingApproval] = useState(false);
   const catalogBack = useRef<(() => void) | null>(null);
   const registerCatalogBack = useCallback((action: () => void) => {
     catalogBack.current = action;
@@ -375,12 +379,7 @@ function Workspace({ reduced }: { reduced: boolean }) {
         );
       return (
         <ScreenScroll compact>
-          <AuthHeader
-            title={t('createAccount')}
-            subtitle={t('signupSubtitle')}
-            busy={busy}
-            onBack={() => go('welcome')}
-          />
+          <AppHeader mode="subpage" title={t('createAccount')} onBack={() => go('welcome')} showLanguage busy={busy} />
           {capabilities.isError && <Problem error={capabilities.error} retry={() => void capabilities.refetch()} />}
           {capabilities.data?.emailRegistration && (
             <EmailRegistration
@@ -400,11 +399,17 @@ function Workspace({ reduced }: { reduced: boolean }) {
     if (!me)
       return (
         <ScreenScroll compact>
-          <AuthHeader title={t('welcomeBack')} subtitle={t('loginSubtitle')} busy={busy} onBack={() => go('welcome')} />
+          <AppHeader mode="subpage" title={t('signIn')} onBack={() => go('welcome')} showLanguage busy={busy} />
           {notice ? (
-            <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={styles.text}>
-              {t(notice)}
-            </Text>
+            <View style={[styles.alertBanner, { backgroundColor: colors.goodSurface }]}>
+              <Text
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
+                style={[styles.strong, { color: colors.good }]}
+              >
+                {t(notice)}
+              </Text>
+            </View>
           ) : null}
           {biometric && canUseBiometrics && (
             <Button
@@ -416,6 +421,7 @@ function Workspace({ reduced }: { reduced: boolean }) {
             />
           )}
           <Glass form style={styles.card}>
+            <Copy strong>{t('loginFormTitle')}</Copy>
             <Field
               label={t('email')}
               ltr
@@ -440,6 +446,15 @@ function Workspace({ reduced }: { reduced: boolean }) {
               value={password}
               onChangeText={setPassword}
             />
+            <TextAction
+              disabled={busy}
+              label={t('forgotPassword')}
+              onPress={() => {
+                setNotice('');
+                setProblem(undefined);
+                setAccountAction('recovery');
+              }}
+            />
             <Button
               icon="login"
               busy={authProgress === 'password'}
@@ -451,15 +466,6 @@ function Workspace({ reduced }: { reduced: boolean }) {
                 void signIn(() =>
                   session.login({ email: email.trim(), organization: organization.trim(), password }),
                 ).finally(() => setAuthProgress(undefined));
-              }}
-            />
-            <TextAction
-              disabled={busy}
-              label={t('forgotPassword')}
-              onPress={() => {
-                setNotice('');
-                setProblem(undefined);
-                setAccountAction('recovery');
               }}
             />
           </Glass>
@@ -513,53 +519,118 @@ function Workspace({ reduced }: { reduced: boolean }) {
         </ScrollView>
       );
 
-    if (me.approval !== 'approved')
+    if (me.approval !== 'approved') {
+      const isPending = me.approval === 'pending';
       return (
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text style={styles.heading}>{me.organizationName}</Text>
-          <Copy>{t(me.approval === 'pending' ? 'pendingBusiness' : 'rejectedBusiness')}</Copy>
-          {problem !== undefined && <Problem error={problem} />}
-          <Button
-            icon="refresh"
-            label={t('refreshBusiness')}
-            onPress={() => {
-              setProblem(undefined);
-              void session.api
-                .GET('/me')
-                .then(expectData)
-                .then((actor) => {
-                  if (activeWorkspace.current === workspaceClient) setMe(actor);
-                })
-                .catch((error: unknown) => {
-                  if (activeWorkspace.current === workspaceClient) setProblem(error);
-                });
-            }}
-          />
+        <ScreenScroll compact>
+          <AppHeader mode="brand" showLanguage />
+          <StateCard
+            icon={isPending ? 'speed' : 'warning'}
+            tone={isPending ? 'warning' : 'error'}
+            title={t(isPending ? 'pendingTitle' : 'rejectedTitle')}
+            text={t(isPending ? 'pendingSubtitle' : 'rejectedGuidance')}
+          >
+            <View
+              style={[styles.inset, !isPending && { backgroundColor: colors.errorSurface, borderColor: colors.error }]}
+            >
+              <View style={styles.spread}>
+                <Copy strong>{isolate(me.organizationName)}</Copy>
+                <InfoBadge
+                  icon={isPending ? 'speed' : 'warning'}
+                  tone={isPending ? 'warning' : 'error'}
+                  label={t(isPending ? 'pendingBadge' : 'rejectedBusiness')}
+                />
+              </View>
+              <Copy muted>{isolate(me.userName)}</Copy>
+            </View>
+            {problem !== undefined && <Problem error={problem} />}
+            <Button
+              icon="refresh"
+              busy={refreshingApproval}
+              label={t('refreshBusiness')}
+              onPress={() => {
+                if (refreshingApproval) return;
+                setProblem(undefined);
+                setRefreshingApproval(true);
+                void session.api
+                  .GET('/me')
+                  .then(expectData)
+                  .then((actor) => {
+                    if (activeWorkspace.current === workspaceClient) setMe(actor);
+                  })
+                  .catch((error: unknown) => {
+                    if (activeWorkspace.current === workspaceClient) setProblem(error);
+                  })
+                  .finally(() => setRefreshingApproval(false));
+              }}
+            />
+          </StateCard>
           <LanguageSettings />
           <Button icon="next" light label={t('introReplay')} onPress={() => setReplayIntro(true)} />
           {me.role === 'buyer_staff' && (
             <Button icon="security" light label={t('security')} onPress={() => setSecurity(true)} />
           )}
           <Button icon="logout" label={t('signOut')} light onPress={signOut} />
-        </ScrollView>
+        </ScreenScroll>
       );
+    }
 
     if (me.role === 'supplier_staff') return <Supplier me={me} onSignOut={signOut} />;
 
-    if (confirmed)
+    if (confirmed) {
+      const packTotal = confirmed.snapshot.lines.reduce((sum, line) => sum + line.packs, 0);
+      const shortRef = confirmed.id.slice(0, 8).toUpperCase();
       return (
-        <ScreenScroll>
-          <StateCard title={t('orderSent')} text={t('orderReference', { id: confirmed.id })} icon="check">
+        <ScreenScroll compact>
+          <StateCard
+            title={t('orderSent')}
+            text={t('orderSuccessSubtitle', { supplier: isolate(confirmed.snapshot.supplierName) })}
+            icon="check"
+            tone="good"
+          >
+            <View style={styles.inset}>
+              <View style={styles.spread}>
+                <Copy muted>{t('receiptOrderNumber')}</Copy>
+                <Copy strong ltr>
+                  #{shortRef}
+                </Copy>
+              </View>
+              <View style={styles.spread}>
+                <Copy muted>{t('receiptSupplier')}</Copy>
+                <Copy strong>{isolate(confirmed.snapshot.supplierName)}</Copy>
+              </View>
+              <View style={styles.spread}>
+                <Copy muted>{t('receiptItems')}</Copy>
+                <Copy strong>
+                  {t('basketCounts', {
+                    items: number(confirmed.snapshot.lines.length),
+                    packs: number(packTotal),
+                  })}
+                </Copy>
+              </View>
+              <View style={styles.rule} />
+              <View style={styles.spread}>
+                <Copy muted>{t('receiptPayable')}</Copy>
+                <Text style={[styles.sectionHeading, { color: colors.primary }]}>
+                  {isolate(amount(confirmed.snapshot.totals.totalMinor))}
+                </Text>
+              </View>
+              <View style={styles.spread}>
+                <Copy muted>{t('receiptPaymentMethod')}</Copy>
+                <InfoBadge icon="cash" tone="warning" label={t('cashOnDelivery')} />
+              </View>
+            </View>
             <Button
               icon="orders"
-              label={t('orders')}
+              label={t('trackOrderStatus')}
               onPress={() => {
                 setConfirmed(undefined);
                 setTab('orders');
               }}
             />
-            <TextAction
+            <Button
               icon="catalog"
+              light
               label={t('backToProducts')}
               onPress={() => {
                 setConfirmed(undefined);
@@ -569,6 +640,7 @@ function Workspace({ reduced }: { reduced: boolean }) {
           </StateCard>
         </ScreenScroll>
       );
+    }
 
     if (addressBook)
       return (
@@ -581,9 +653,17 @@ function Workspace({ reduced }: { reduced: boolean }) {
       <>
         {tab === 'home' || tab === 'catalog' ? (
           <Catalog
-            key={tab}
+            key={`${tab}:${openVoiceOnHome ? 'voice' : 'browse'}`}
             departments={tab === 'catalog'}
-            onDepartments={() => setTab('catalog')}
+            initialVoice={openVoiceOnHome}
+            onDepartments={() => {
+              setOpenVoiceOnHome(false);
+              setTab('catalog');
+            }}
+            onCart={() => {
+              setOpenVoiceOnHome(false);
+              setTab('cart');
+            }}
             registerBack={registerCatalogBack}
           />
         ) : tab === 'cart' || tab === 'compare' ? (
@@ -593,39 +673,42 @@ function Workspace({ reduced }: { reduced: boolean }) {
             onCart={() => setTab('cart')}
             onCompare={() => setTab('compare')}
             onAddresses={() => setAddressBook(true)}
+            onBrowse={() => {
+              setOpenVoiceOnHome(false);
+              setTab('home');
+            }}
+            onVoice={() => {
+              setOpenVoiceOnHome(true);
+              setTab('home');
+            }}
             onOrder={(order) => {
               if (activeWorkspace.current === workspaceClient) setConfirmed(order);
             }}
           />
+        ) : tab === 'orders' ? (
+          <Orders key="orders" onAddresses={() => setAddressBook(true)} />
         ) : (
-          <ScrollView
-            key={tab}
-            style={styles.scroll}
-            contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled"
-          >
-            {(tab === 'orders' || tab === 'account') && <Heading title={t(tab)} />}
-            {tab === 'orders' && <Orders />}
-            {tab === 'account' && (
-              <>
-                <BusinessProfile me={me} />
-                <Button icon="map" light label={t('addresses')} onPress={() => setAddressBook(true)} />
-                <Button icon="security" light label={t('security')} onPress={() => setSecurity(true)} />
-                <LanguageSettings />
-                {uiPreviewEnabled && (
-                  <TextAction icon="catalog" label={t('uiPreview')} onPress={() => router.push('/preview')} />
-                )}
-                <Button icon="next" light label={t('introReplay')} onPress={() => setReplayIntro(true)} />
-                <TextAction icon="logout" label={t('signOut')} onPress={signOut} />
-              </>
+          <ScreenScroll key="account">
+            <AppHeader mode="brand" />
+            <BusinessProfile me={me} />
+            <AccountAddressesCard onManage={() => setAddressBook(true)} />
+            <LanguageSettings />
+            <Button icon="security" light label={t('security')} onPress={() => setSecurity(true)} />
+            {uiPreviewEnabled && (
+              <TextAction icon="catalog" label={t('uiPreview')} onPress={() => router.push('/preview')} />
             )}
-          </ScrollView>
+            <Button icon="next" light label={t('introReplay')} onPress={() => setReplayIntro(true)} />
+            <Button icon="logout" light label={t('signOut')} onPress={signOut} />
+          </ScreenScroll>
         )}
         <TabBar
           tabs={tabs}
           selected={tab === 'compare' ? 'cart' : tab}
           label={(id) => t(id === 'catalog' ? 'departments' : id)}
-          onSelect={setTab}
+          onSelect={(next) => {
+            setOpenVoiceOnHome(false);
+            setTab(next);
+          }}
         />
       </>
     );
@@ -640,7 +723,7 @@ function Workspace({ reduced }: { reduced: boolean }) {
   const home = approved ? (me.role === 'supplier_staff' ? '/supplier' : '/buyer') : '/';
   const screen = (
     <MotionScene scene={scene} direction={direction} reduced={reduced}>
-      {me && !replayIntro && (
+      {me && me.role === 'supplier_staff' && me.approval === 'approved' && !replayIntro && (
         <Glass style={[styles.header, styles.row]}>
           <BrandMark />
           <Text style={styles.brand}>{t('brand')}</Text>

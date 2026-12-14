@@ -4,6 +4,7 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native
 
 import { AppIcon, type IconName } from './icons';
 import { useLocale } from './locale';
+import { MotionCard, MotionPop } from './motion';
 import { Glass, useTheme } from './theme';
 import { Button, Copy, Problem, Skeleton } from './ui';
 import { BrandMark, EntryLanguage } from './welcome';
@@ -129,53 +130,62 @@ export function StateCard({
   title,
   text,
   icon,
+  tone = 'info',
   children,
 }: {
   title: string;
   text?: string;
   icon?: IconName;
+  tone?: 'info' | 'good' | 'warning' | 'error';
   children?: ReactNode;
 }) {
   const { styles, colors } = useTheme();
+  const palette =
+    tone === 'good'
+      ? { fg: colors.good, bg: colors.goodSurface }
+      : tone === 'warning'
+        ? { fg: colors.warning, bg: colors.warningSurface }
+        : tone === 'error'
+          ? { fg: colors.error, bg: colors.errorSurface }
+          : { fg: colors.primary, bg: colors.selected };
   return (
-    <Glass form style={styles.card}>
-      <View style={styles.row}>
-        {icon && <AppIcon name={icon} color={colors.primary} size={25} />}
-        <Heading title={title} />
-      </View>
-      {text && <Copy muted>{text}</Copy>}
-      {children}
-    </Glass>
+    <MotionCard>
+      <Glass form style={[styles.card, { paddingVertical: 20 }]}>
+        {icon && (
+          <MotionPop>
+            <View style={[styles.statusCircle, { backgroundColor: palette.bg }]}>
+              <AppIcon name={icon} color={palette.fg} size={32} />
+            </View>
+          </MotionPop>
+        )}
+        <View style={{ gap: 4, alignItems: icon ? 'center' : undefined }}>
+          <Text accessibilityRole="header" style={[styles.heading, icon && styles.centerText]}>
+            {title}
+          </Text>
+          {text && <Text style={[styles.text, styles.muted, icon && styles.centerText]}>{text}</Text>}
+        </View>
+        {children}
+      </Glass>
+    </MotionCard>
   );
 }
 
 export function OrderBadge({ state }: { state: Order['state'] }) {
   const { orderState } = useLocale();
   const { colors, styles } = useTheme();
-  const tone =
+  const config: { fg: string; bg: string; icon: IconName } =
     state === 'delivered' || state === 'accepted'
-      ? [colors.good, colors.goodSurface]
+      ? { fg: colors.good, bg: colors.goodSurface, icon: 'check' }
       : state === 'placed'
-        ? [colors.warning, colors.warningSurface]
+        ? { fg: colors.warning, bg: colors.warningSurface, icon: 'speed' }
         : state === 'rejected' || state === 'cancelled'
-          ? [colors.error, colors.solid]
-          : [colors.primary, colors.selected];
+          ? { fg: colors.error, bg: colors.errorSurface, icon: 'warning' }
+          : { fg: colors.primary, bg: colors.selected, icon: 'delivery' };
   return (
-    <Text
-      style={[
-        styles.strong,
-        {
-          color: tone[0],
-          backgroundColor: tone[1],
-          borderRadius: 12,
-          paddingHorizontal: 10,
-          paddingVertical: 4,
-          alignSelf: 'flex-start',
-        },
-      ]}
-    >
-      {orderState(state)}
-    </Text>
+    <View style={[styles.badge, { backgroundColor: config.bg }]}>
+      <AppIcon name={config.icon} size={15} color={config.fg} />
+      <Text style={[styles.strong, { fontSize: 13, color: config.fg, flexShrink: 1 }]}>{orderState(state)}</Text>
+    </View>
   );
 }
 

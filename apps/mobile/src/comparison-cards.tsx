@@ -1,6 +1,6 @@
 import { Text, View } from 'react-native';
 
-import { DeliveredTotal, MoneyRow, DetailRow } from './commerce-ui';
+import { DeliveredTotal, DetailRow, MoneyRow } from './commerce-ui';
 import { comparisonGroups, minor, type ComparisonResult, type Strategy } from './comparison';
 import { AppIcon } from './icons';
 import { isolate, useLocale } from './locale';
@@ -9,6 +9,7 @@ import { useTheme } from './theme';
 import { Button, Copy, InfoBadge } from './ui';
 
 const symbols = { lowest_total_cost: 'price', fastest: 'speed', balanced: 'compare' } as const;
+const tones = { lowest_total_cost: 'good', fastest: 'info', balanced: 'warning' } as const;
 
 export function ComparisonCards({
   results,
@@ -31,43 +32,51 @@ export function ComparisonCards({
   return (
     <>
       {lines && (
-        <>
-          <View style={styles.row}>
-            <AppIcon name="pack" color={colors.primary} />
-            <Copy strong>
-              {t('basketCounts', {
-                items: number(lines.length),
-                packs: number(lines.reduce((n, i) => n + i.packs, 0)),
-              })}
-            </Copy>
-          </View>
-          <Copy muted>{t('basketPreferenceOnly')}</Copy>
-        </>
+        <View style={styles.row}>
+          <AppIcon name="pack" color={colors.primary} size={18} />
+          <Copy strong>
+            {t('basketCounts', {
+              items: number(lines.length),
+              packs: number(lines.reduce((n, i) => n + i.packs, 0)),
+            })}
+          </Copy>
+        </View>
       )}
-      {offers.map(({ choices, extra, earlier }) => {
+      {offers.map(({ choices, extra, earlier }, index) => {
         const option = choices[0];
-
         const saved = choices.some((c) => c.strategy === selected);
+        const primaryCard = saved || (!selected && index === 0);
         const supplier = option.items[0]?.supplierName ?? '';
         return (
-          <View key={option.strategy} style={[styles.card, saved && { borderColor: colors.good, borderWidth: 2 }]}>
-            <View style={styles.row}>
-              {choices.map(({ strategy }) => (
-                <InfoBadge key={strategy} icon={symbols[strategy]} label={t(strategy)} />
-              ))}
-            </View>
-            <Copy strong>{isolate(supplier)}</Copy>
-            <Text style={styles.price}>{amount(minor(option.totalCost))}</Text>
-            <View style={styles.screenHeader}>
-              <AppIcon name="delivery" color={colors.primary} />
-              <View style={styles.headerTitle}>
-                <Copy>
-                  {t('delivery', { amount: amount(minor(option.deliveryCost)), days: dayCount(option.deliveryDays) })}
-                </Copy>
+          <View
+            key={option.strategy}
+            style={[styles.card, primaryCard && { borderColor: saved ? colors.good : colors.primary, borderWidth: 2 }]}
+          >
+            <View style={styles.spread}>
+              <View style={{ flexShrink: 1, gap: 6 }}>
+                <View style={styles.row}>
+                  {choices.map(({ strategy }) => (
+                    <InfoBadge key={strategy} icon={symbols[strategy]} tone={tones[strategy]} label={t(strategy)} />
+                  ))}
+                </View>
+                <Copy strong>{isolate(supplier)}</Copy>
               </View>
+              <Text style={[styles.sectionHeading, { color: primaryCard ? colors.primary : colors.ink }]}>
+                {isolate(amount(minor(option.totalCost)))}
+              </Text>
             </View>
+
+            <View style={[styles.row, { gap: 6 }]}>
+              <AppIcon name="delivery" size={16} color={colors.muted} />
+              <Copy muted>
+                {t('delivery', { amount: amount(minor(option.deliveryCost)), days: dayCount(option.deliveryDays) })}
+              </Copy>
+            </View>
+
             {extra > 0 && <Copy muted>{t('extraCost', { amount: amount(extra) })}</Copy>}
-            {earlier > 0 && <Copy strong>{t('earlierDelivery', { days: dayCount(earlier) })}</Copy>}
+            {earlier > 0 && (
+              <InfoBadge icon="speed" tone="info" label={t('earlierDelivery', { days: dayCount(earlier) })} />
+            )}
             {choices.map(
               ({ strategy, rankingWeights: w }) =>
                 w && (
@@ -79,6 +88,7 @@ export function ComparisonCards({
                   </Copy>
                 ),
             )}
+
             <OfferSheet supplier={supplier}>
               {option.items.map((i) => (
                 <View key={i.offerId} style={styles.inset}>
@@ -98,17 +108,23 @@ export function ComparisonCards({
               <DeliveredTotal value={minor(option.totalCost)} />
               <Copy muted>{t('availability')}</Copy>
             </OfferSheet>
+
             {saved && selected && (
-              <View accessibilityLiveRegion="polite">
-                <Copy strong>{t(selected)}</Copy>
-                <Copy>{t('strategySaved')}</Copy>
+              <View
+                accessibilityLiveRegion="polite"
+                style={[styles.alertBanner, { backgroundColor: colors.goodSurface }]}
+              >
+                <InfoBadge icon="check" tone="good" label={t(selected)} />
+                <Text style={[styles.text, { fontSize: 13, color: colors.good }]}>{t('strategySaved')}</Text>
               </View>
             )}
+
             {!selected &&
               choices.map(({ strategy }) => (
                 <Button
                   key={strategy}
                   icon="check"
+                  light={!primaryCard}
                   label={
                     choices.length === 1 ? t('chooseStrategy') : t('chooseNamedStrategy', { strategy: t(strategy) })
                   }
@@ -121,6 +137,7 @@ export function ComparisonCards({
           </View>
         );
       })}
+
       {unavailable.map((result) => (
         <View key={result.strategy} style={styles.inset}>
           <View style={styles.row}>
@@ -130,6 +147,13 @@ export function ComparisonCards({
           <Copy muted>{t(result.unavailableReason)}</Copy>
         </View>
       ))}
+
+      {lines && (
+        <View style={styles.alertBanner}>
+          <Text style={[styles.strong, { fontSize: 13, color: colors.warning }]}>{t('basketPreferenceOnly')}</Text>
+          <Text style={[styles.text, { fontSize: 13, color: colors.warning }]}>{t('supplierReplaceDisclosure')}</Text>
+        </View>
+      )}
     </>
   );
 }

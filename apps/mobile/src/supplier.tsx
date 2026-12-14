@@ -144,7 +144,7 @@ function SupplierOrder({ id, onBack }: { id: string; onBack: () => void }) {
             </View>
             {error !== undefined && <Problem error={error} />}
             {choice === 'reject' && query.data.state === 'placed' ? (
-              <StateCard title={t('rejectOrder')} icon="cancel">
+              <StateCard title={t('rejectOrder')} icon="cancel" tone="error">
                 <Field
                   label={t('rejectReason')}
                   value={reason}

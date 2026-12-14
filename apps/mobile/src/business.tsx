@@ -1,13 +1,14 @@
 import { expectData, type Address, type Me } from '@moradk/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { Alert, Text, View } from 'react-native';
 
+import { AppHeader } from './app-header';
 import { isolate, useLocale } from './locale';
 import { Heading, Result, StateCard, useAction } from './screens';
 import { session } from './session';
 import { useTheme } from './theme';
-import { Button, Copy, Field, Problem, TextAction, westernDigits } from './ui';
+import { Button, Copy, Field, InfoBadge, Problem, TextAction, westernDigits } from './ui';
 
 const { api } = session;
 
@@ -28,7 +29,12 @@ export function BusinessProfile({ me }: { me: Me }) {
   const [editing, setEditing] = useState(false);
   return (
     <View style={styles.card}>
-      <Heading title={query.data?.name ?? me.organizationName} subtitle={me.userName} />
+      <View style={styles.spread}>
+        <View style={{ flexShrink: 1, gap: 2 }}>
+          <Heading section title={query.data?.name ?? me.organizationName} subtitle={me.userName} />
+        </View>
+        {me.approval === 'approved' && <InfoBadge icon="check" tone="good" label={t('approvedBusiness')} />}
+      </View>
       <Result result={query} cached={!!query.data}>
         {query.data &&
           (editing ? (
@@ -42,11 +48,56 @@ export function BusinessProfile({ me }: { me: Me }) {
             />
           ) : (
             <>
-              {query.data.contactEmail && <Copy ltr>{query.data.contactEmail}</Copy>}
-              {query.data.contactPhone && <Copy ltr>{query.data.contactPhone}</Copy>}
+              {query.data.contactEmail && (
+                <Copy ltr muted>
+                  {query.data.contactEmail}
+                </Copy>
+              )}
+              {query.data.contactPhone && (
+                <Copy ltr muted>
+                  {query.data.contactPhone}
+                </Copy>
+              )}
               <TextAction icon="business" label={t('editBusiness')} onPress={() => setEditing(true)} />
             </>
           ))}
+      </Result>
+    </View>
+  );
+}
+
+export function AccountAddressesCard({ onManage }: { onManage: () => void }) {
+  const { t } = useLocale();
+  const { styles, colors } = useTheme();
+  const query = useAddresses();
+  const list = query.data ?? [];
+
+  return (
+    <View style={styles.card}>
+      <View style={styles.spread}>
+        <Heading section title={t('addresses')} />
+        <TextAction icon="map" label={t('manageAddresses')} onPress={onManage} />
+      </View>
+      <Result result={query} cached={!!query.data}>
+        {list.length === 0 ? (
+          <Copy muted>{t('addAddressFirst')}</Copy>
+        ) : (
+          list.slice(0, 3).map((item) => (
+            <View
+              key={item.id}
+              style={[
+                styles.inset,
+                item.isDefault && { backgroundColor: colors.selected, borderColor: colors.primary },
+              ]}
+            >
+              <View style={styles.spread}>
+                <Text style={[styles.strong, item.isDefault && { color: colors.primary }]}>{isolate(item.label)}</Text>
+                {item.isDefault && <InfoBadge icon="check" tone="info" label={t('defaultAddress')} />}
+              </View>
+              <Copy muted>{isolate(item.details)}</Copy>
+            </View>
+          ))
+        )}
       </Result>
     </View>
   );
@@ -116,7 +167,7 @@ function ProfileEditor({
 
 export function Addresses({ onBack }: { onBack: () => void }) {
   const { t } = useLocale();
-  const { styles } = useTheme();
+  const { styles, colors } = useTheme();
   const query = useAddresses();
   const [editing, setEditing] = useState<Address | 'new'>();
   const { busy, error, run } = useAction();
@@ -124,17 +175,21 @@ export function Addresses({ onBack }: { onBack: () => void }) {
     return <AddressForm address={editing === 'new' ? undefined : editing} onBack={() => setEditing(undefined)} />;
   return (
     <>
-      <TextAction icon="back" label={t('back')} disabled={busy} onPress={onBack} />
-      <Heading title={t('addresses')} />
-      <Button icon="map" label={t('addAddress')} disabled={busy} onPress={() => setEditing('new')} />
+      <AppHeader mode="subpage" title={t('addresses')} onBack={onBack} busy={busy} />
+      <Button icon="plus" label={t('addAddress')} disabled={busy} onPress={() => setEditing('new')} />
       {error !== undefined && <Problem error={error} />}
       <Result result={query} cached={!!query.data}>
         {query.data?.length === 0 && <StateCard icon="map" title={t('addAddressFirst')} />}
         {query.data?.map((item) => (
-          <View key={item.id} style={styles.card}>
-            <Copy strong>{item.label}</Copy>
-            <Copy>{isolate(item.details)}</Copy>
-            {item.isDefault && <Copy strong>{t('defaultAddress')}</Copy>}
+          <View
+            key={item.id}
+            style={[styles.card, item.isDefault && { borderColor: colors.primary, borderWidth: 1.5 }]}
+          >
+            <View style={styles.spread}>
+              <Copy strong>{isolate(item.label)}</Copy>
+              {item.isDefault && <InfoBadge icon="check" tone="good" label={t('defaultAddress')} />}
+            </View>
+            <Copy muted>{isolate(item.details)}</Copy>
             <View style={styles.row}>
               <TextAction icon="map" label={t('editAddress')} disabled={busy} onPress={() => setEditing(item)} />
               {!item.isDefault && (
@@ -199,8 +254,7 @@ function AddressForm({ address, onBack }: { address?: Address; onBack: () => voi
   const { busy, error, run } = useAction();
   return (
     <>
-      <TextAction icon="back" label={t('back')} disabled={busy} onPress={onBack} />
-      <Heading title={t(address ? 'editAddress' : 'addAddress')} />
+      <AppHeader mode="subpage" title={t(address ? 'editAddress' : 'addAddress')} onBack={onBack} busy={busy} />
       <View style={styles.card}>
         <Copy strong>{t('supplierZones')}</Copy>
         <Result result={zones}>

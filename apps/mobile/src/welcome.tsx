@@ -4,8 +4,8 @@ import { Image, PanResponder, ScrollView, StyleSheet, Text, View } from 'react-n
 
 import { AppIcon } from './icons';
 import { useLocale } from './locale';
-import { MotionScene } from './motion';
-import { useTheme } from './theme';
+import { MotionCard, MotionScene } from './motion';
+import { Glass, useTheme } from './theme';
 import { Button } from './ui';
 import { TextAction } from './ui';
 
@@ -93,16 +93,25 @@ export function Welcome({
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, layout.page]}>
       <EntryLanguage />
-      <View style={layout.hero}>
-        <BrandMark large />
-        <Text style={[styles.brand, layout.center]}>{t('brand')}</Text>
-        <Text accessibilityRole="header" style={[styles.heading, layout.center]}>
-          {t('welcomeTitle')}
-        </Text>
-        <Text style={[styles.text, styles.muted, layout.center]}>{t('welcomeSubtitle')}</Text>
-      </View>
-      <Button icon="addAccount" label={t('createAccount')} onPress={onRegister} />
-      <Button icon="login" light label={t('signIn')} onPress={onLogin} />
+      <MotionCard>
+        <Glass form style={[styles.card, layout.hero]}>
+          <BrandMark large />
+          <Text style={[styles.brand, layout.center]}>{t('brand')}</Text>
+          <Text accessibilityRole="header" style={[styles.heading, layout.center]}>
+            {t('welcomeTitle')}
+          </Text>
+          <Text style={[styles.text, styles.muted, layout.center]}>{t('welcomeSubtitle')}</Text>
+        </Glass>
+      </MotionCard>
+      <MotionCard delay={70}>
+        <View style={styles.card}>
+          <Text style={styles.strong}>{t('welcomeValue1')}</Text>
+          <Text style={styles.strong}>{t('welcomeValue2')}</Text>
+          <Text style={styles.strong}>{t('welcomeValue3')}</Text>
+        </View>
+      </MotionCard>
+      <Button icon="login" label={t('signIn')} onPress={onLogin} />
+      <Button icon="addAccount" light label={t('createAccount')} onPress={onRegister} />
       {onPreview && <TextAction icon="catalog" label={t('uiPreview')} onPress={onPreview} />}
     </ScrollView>
   );

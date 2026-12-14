@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { useLocale } from './locale';
+import { MotionCard } from './motion';
 import { session } from './session';
 import { Glass, useTheme } from './theme';
-import { Button, Copy, Field, Problem } from './ui';
+import { Button, Copy, Field, InfoBadge, PasswordField, Problem } from './ui';
 
 export function EmailRegistration({
   busy,
@@ -62,119 +63,122 @@ export function EmailRegistration({
   }
 
   return (
-    <Glass form style={styles.card}>
-      <Field
-        label={t('email')}
-        ltr
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoComplete="email"
-        editable={!sent && !busy}
-        maxLength={254}
-        value={email}
-        onChangeText={setEmail}
-      />
-      {sent ? (
-        <>
-          <Text accessibilityRole="header" style={styles.strong}>
-            {t('signupVerify')}
-          </Text>
-          <Text accessibilityLiveRegion="polite" style={[styles.text, styles.muted]}>
-            {t('signupCodeSent')}
-          </Text>
-          <Field
-            label={t('emailCode')}
-            ltr
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="one-time-code"
-            editable={!busy}
-            value={code}
-            onChangeText={setCode}
-          />
-          <Field
-            label={t('contactName')}
-            autoComplete="name"
-            editable={!busy}
-            maxLength={120}
-            value={name}
-            onChangeText={setName}
-          />
-          <Field
-            label={t('businessName')}
-            editable={!busy}
-            maxLength={120}
-            value={business}
-            onChangeText={setBusiness}
-          />
-          <Field
-            label={t('slug')}
-            ltr
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!busy}
-            maxLength={40}
-            value={slug}
-            onChangeText={setSlug}
-          />
-          <Copy muted>{t('slugHint')}</Copy>
-          <Field
-            label={t('newPassword')}
-            ltr
-            secureTextEntry
-            autoComplete="new-password"
-            editable={!busy}
-            maxLength={128}
-            value={password}
-            onChangeText={setPassword}
-          />
-          <Button
-            icon="addAccount"
-            label={t(busy ? 'working' : 'createAccount')}
-            disabled={busy || !validDetails}
-            onPress={() =>
-              onConfirm({
-                email: cleanEmail,
-                code: code.trim(),
-                name: name.trim(),
-                business: business.trim(),
-                slug: slug.trim(),
-                password,
-              })
-            }
-          />
-          <View style={styles.row}>
-            <Button
-              icon="refresh"
-              light
-              label={t('requestCodeAgain')}
-              disabled={busy || cooldown}
-              onPress={() => void requestCode()}
-            />
-            <Button
-              icon="mail"
-              light
-              label={t('changeEmail')}
-              disabled={busy}
-              onPress={() => {
-                setSent(false);
-                setCode('');
-                setCooldown(false);
-                setProblem(undefined);
-              }}
-            />
-          </View>
-          {cooldown && <Copy muted>{t('signupResendWait')}</Copy>}
-        </>
-      ) : (
-        <Button
-          icon="send"
-          label={t(busy ? 'requesting' : 'sendCode')}
-          disabled={busy || !validEmail}
-          onPress={() => void requestCode()}
+    <MotionCard>
+      <Glass form style={styles.card}>
+        <View style={styles.row}>
+          <InfoBadge icon="business" tone="good" label={t('registerBuyerRole')} />
+          <InfoBadge icon="mail" tone="info" label={t(sent ? 'registerStep2Badge' : 'registerStep1Badge')} />
+        </View>
+        <Field
+          label={t('email')}
+          ltr
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+          editable={!sent && !busy}
+          maxLength={254}
+          value={email}
+          onChangeText={setEmail}
         />
-      )}
-      {problem !== undefined && <Problem error={problem} />}
-    </Glass>
+        {sent ? (
+          <>
+            <Text accessibilityRole="header" style={styles.strong}>
+              {t('signupVerify')}
+            </Text>
+            <Text accessibilityLiveRegion="polite" style={[styles.text, styles.muted]}>
+              {t('signupCodeSent')}
+            </Text>
+            <Field
+              label={t('emailCode')}
+              ltr
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="one-time-code"
+              editable={!busy}
+              value={code}
+              onChangeText={setCode}
+            />
+            <Field
+              label={t('contactName')}
+              autoComplete="name"
+              editable={!busy}
+              maxLength={120}
+              value={name}
+              onChangeText={setName}
+            />
+            <Field
+              label={t('businessName')}
+              editable={!busy}
+              maxLength={120}
+              value={business}
+              onChangeText={setBusiness}
+            />
+            <Field
+              label={t('slug')}
+              ltr
+              autoCapitalize="none"
+              autoCorrect={false}
+              editable={!busy}
+              maxLength={40}
+              value={slug}
+              onChangeText={setSlug}
+            />
+            <Copy muted>{t('slugHint')}</Copy>
+            <PasswordField
+              autoComplete="new-password"
+              editable={!busy}
+              maxLength={128}
+              value={password}
+              onChangeText={setPassword}
+            />
+            <Button
+              icon="addAccount"
+              label={t(busy ? 'working' : 'createAccount')}
+              disabled={busy || !validDetails}
+              onPress={() =>
+                onConfirm({
+                  email: cleanEmail,
+                  code: code.trim(),
+                  name: name.trim(),
+                  business: business.trim(),
+                  slug: slug.trim(),
+                  password,
+                })
+              }
+            />
+            <View style={styles.row}>
+              <Button
+                icon="refresh"
+                light
+                label={t('requestCodeAgain')}
+                disabled={busy || cooldown}
+                onPress={() => void requestCode()}
+              />
+              <Button
+                icon="mail"
+                light
+                label={t('changeEmail')}
+                disabled={busy}
+                onPress={() => {
+                  setSent(false);
+                  setCode('');
+                  setCooldown(false);
+                  setProblem(undefined);
+                }}
+              />
+            </View>
+            {cooldown && <Copy muted>{t('signupResendWait')}</Copy>}
+          </>
+        ) : (
+          <Button
+            icon="send"
+            label={t(busy ? 'requesting' : 'sendCode')}
+            disabled={busy || !validEmail}
+            onPress={() => void requestCode()}
+          />
+        )}
+        {problem !== undefined && <Problem error={problem} />}
+      </Glass>
+    </MotionCard>
   );
 }

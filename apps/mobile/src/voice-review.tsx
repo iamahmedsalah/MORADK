@@ -6,14 +6,16 @@ import {
 } from '@moradk/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { AppHeader } from './app-header';
 import { AppIcon } from './icons';
 import { isolate, useLocale } from './locale';
-import { Heading, ScreenHeader } from './screens';
+import { MotionCard, MotionPulse } from './motion';
+import { Heading } from './screens';
 import { session } from './session';
 import { useTheme } from './theme';
-import { Button, Copy, InfoBadge, Field, Loading, Problem, TextAction } from './ui';
+import { Button, Copy, Field, InfoBadge, Loading, Problem, TextAction } from './ui';
 import { VoiceLab } from './voice-lab';
 import { useVoiceRecording } from './voice-recording';
 import { selectVoiceTarget } from './voice-target';
@@ -21,11 +23,17 @@ import { voiceSeconds } from './voice-wave';
 
 export type VoiceSuggestion = Pick<VoiceSearchLine, 'quantity' | 'unit'>;
 
+const waveHeights = [14, 24, 38, 20, 46, 32, 16, 42, 26, 44, 22, 34, 14];
+
 export function VoiceReview({
   onBack,
+  cartCount,
+  onCart,
   renderOffers,
 }: {
   onBack: () => void;
+  cartCount?: number;
+  onCart?: () => void;
   renderOffers: (id: string, suggestion: VoiceSuggestion) => ReactNode;
 }) {
   const { t, number, unit } = useLocale();
@@ -100,56 +108,135 @@ export function VoiceReview({
     }
   }
 
+  const activeProviderLabel = target
+    ? `${target.provider === 'deepgram' ? 'Deepgram' : 'Groq'} · ${t(mode === 'egyptian_arabic' ? 'voiceEgyptianMode' : 'voiceMixedMode')}`
+    : undefined;
+
   return (
     <>
-      <ScreenHeader title={t(lab ? 'voiceLab' : 'voiceSearch')} onBack={onBack} />
-      <View style={styles.card}>
-        <View style={[styles.row, layout.captureHeader]}>
-          <View style={[layout.mic, { backgroundColor: colors.selected }]}>
-            <AppIcon name="mic" color={colors.primary} size={28} />
-          </View>
-          <View style={layout.captureCopy}>
-            <Copy strong>{t(recording.phase === 'recording' ? 'voiceListening' : 'voiceCaptureTitle')}</Copy>
-            <Copy muted>{t('voiceCaptureHelp', { seconds: number(voiceSeconds) })}</Copy>
-          </View>
+      <AppHeader
+        mode="subpage"
+        title={t(lab ? 'voiceLab' : 'voiceSearch')}
+        onBack={onBack}
+        cartCount={cartCount}
+        onCartPress={onCart}
+      />
+
+      {activeProviderLabel && !lab && (
+        <View style={styles.spread}>
+          <InfoBadge icon="mic" tone="info" label={activeProviderLabel} />
+          <Copy muted>{t('voiceCaptureHelp', { seconds: number(voiceSeconds) })}</Copy>
         </View>
-        {recording.phase === 'recording' ? (
-          <>
-            <RecordingProgress deadline={recording.deadline} />
-            <Button icon="check" label={t(lab ? 'voiceLabStop' : 'voiceStop')} onPress={recording.finish} />
-          </>
-        ) : recordingBusy ? (
-          <Loading label={t(recording.phase === 'uploading' ? 'voiceTranscribing' : 'voiceStarting')} />
-        ) : lab ? (
-          <>
-            <Copy muted>{t('voiceLabHelp')}</Copy>
-            <Button
-              icon="mic"
-              label={t('voiceRecord')}
-              disabled={searching}
+      )}
+
+      <MotionCard>
+        <View style={[styles.card, layout.heroCard]}>
+          <View style={layout.waveform}>
+            {waveHeights.map((height, index) => (
+              <View
+                key={index}
+                style={[
+                  layout.waveBar,
+                  {
+                    height,
+                    backgroundColor:
+                      recording.phase === 'recording'
+                        ? height > 30
+                          ? colors.primary
+                          : colors.blueLayer
+                        : colors.selected,
+                  },
+                ]}
+              />
+            ))}
+          </View>
+
+          <MotionPulse active={recording.phase === 'recording'}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                recording.phase === 'recording'
+                  ? t(lab ? 'voiceLabStop' : 'voiceStop')
+                  : t(target?.provider === 'groq' ? 'voiceRecordGroq' : 'voiceRecord')
+              }
+              disabled={
+                searching || recording.phase === 'starting' || recording.phase === 'uploading' || (!lab && !target)
+              }
               onPress={() => {
-                setClip(undefined);
-                void recording.start();
+                if (recording.phase === 'recording') {
+                  void recording.finish();
+                } else if (lab) {
+                  setClip(undefined);
+                  void recording.start();
+                } else if (target) {
+                  void recording.start(target);
+                }
               }}
-            />
-            {clip && (
-              <VoiceLab
-                audio={clip}
-                providers={providers}
-                onDiscard={discardClip}
-                onUseTranscript={(value) => {
-                  acceptTranscript(value);
-                  closeLab();
+              style={[layout.micOuter, { backgroundColor: colors.selected }]}
+            >
+              <View
+                style={[
+                  layout.micInner,
+                  { backgroundColor: recording.phase === 'recording' ? colors.error : colors.primary },
+                ]}
+              >
+                <AppIcon name={recording.phase === 'recording' ? 'check' : 'mic'} color={colors.onPrimary} size={30} />
+              </View>
+            </Pressable>
+          </MotionPulse>
+
+          <View style={layout.heroCopy}>
+            <Text
+              style={[
+                styles.sectionHeading,
+                styles.centerText,
+                { color: recording.phase === 'recording' ? colors.primary : colors.ink },
+              ]}
+            >
+              {t(recording.phase === 'recording' ? 'voiceListening' : 'voiceCaptureTitle')}
+            </Text>
+            <Text style={[styles.text, styles.muted, styles.centerText, { fontSize: 14 }]}>
+              {recording.phase === 'recording'
+                ? t('voiceStepHint')
+                : t('voiceCaptureHelp', { seconds: number(voiceSeconds) })}
+            </Text>
+          </View>
+
+          {recording.phase === 'recording' ? (
+            <View style={{ width: '100%', gap: 10 }}>
+              <RecordingProgress deadline={recording.deadline} />
+              <Button icon="check" label={t(lab ? 'voiceLabStop' : 'voiceStop')} onPress={recording.finish} />
+            </View>
+          ) : recordingBusy ? (
+            <Loading label={t(recording.phase === 'uploading' ? 'voiceTranscribing' : 'voiceStarting')} />
+          ) : lab ? (
+            <View style={{ width: '100%', gap: 10 }}>
+              <Copy muted>{t('voiceLabHelp')}</Copy>
+              <Button
+                icon="mic"
+                label={t('voiceRecord')}
+                disabled={searching}
+                onPress={() => {
+                  setClip(undefined);
+                  void recording.start();
                 }}
               />
-            )}
-          </>
-        ) : (
-          <>
-            {isPending && <Loading label={t('voiceLoadingProviders')} />}
-            {providers?.deepgramEnabled && providers.groqEnabled && (
-              <>
-                <Copy strong>{t('voiceProvider')}</Copy>
+              {clip && (
+                <VoiceLab
+                  audio={clip}
+                  providers={providers}
+                  onDiscard={discardClip}
+                  onUseTranscript={(value) => {
+                    acceptTranscript(value);
+                    closeLab();
+                  }}
+                />
+              )}
+            </View>
+          ) : (
+            <View style={{ width: '100%', gap: 10 }}>
+              {isPending && <Loading label={t('voiceLoadingProviders')} />}
+              {providers?.deepgramEnabled && providers.groqEnabled && (
                 <View style={styles.row}>
                   <Button
                     label="Deepgram"
@@ -166,11 +253,8 @@ export function VoiceReview({
                     onPress={() => setSelectedProvider('groq')}
                   />
                 </View>
-              </>
-            )}
-            {target?.provider === 'deepgram' && (
-              <>
-                <Copy strong>{t('voiceRecordingMode')}</Copy>
+              )}
+              {target?.provider === 'deepgram' && (
                 <View style={styles.row}>
                   <Button
                     label={t('voiceEgyptianMode')}
@@ -185,28 +269,28 @@ export function VoiceReview({
                     onPress={() => setMode('multilingual')}
                   />
                 </View>
-              </>
-            )}
-            {target && (
-              <>
-                <Copy muted>{t('voiceCloudHelp')}</Copy>
+              )}
+              {target && (
                 <Button
                   icon="mic"
                   label={t(target.provider === 'deepgram' ? 'voiceRecordDeepgram' : 'voiceRecordGroq')}
                   disabled={searching}
                   onPress={() => void recording.start(target)}
                 />
-              </>
-            )}
-            {isError && <Button light label={t('voiceProviderRetry')} onPress={() => void refetch()} />}
-            {!isPending && !target && <Copy muted>{t('voiceTypedOnly')}</Copy>}
-          </>
-        )}
-        {(recording.phase === 'recording' || recording.phase === 'uploading') && (
-          <Button icon="cancel" light label={t('voiceCancel')} onPress={() => recording.cancel()} />
-        )}
-        {recording.error !== undefined && <Problem error={recording.error} />}
-      </View>
+              )}
+              {isError && <Button light label={t('voiceProviderRetry')} onPress={() => void refetch()} />}
+              {!isPending && !target && <Copy muted>{t('voiceTypedOnly')}</Copy>}
+            </View>
+          )}
+          {(recording.phase === 'recording' || recording.phase === 'uploading') && (
+            <View style={{ width: '100%' }}>
+              <Button icon="cancel" light label={t('voiceCancel')} onPress={() => recording.cancel()} />
+            </View>
+          )}
+          {recording.error !== undefined && <Problem error={recording.error} />}
+        </View>
+      </MotionCard>
+
       {lab ? (
         !recordingBusy && <TextAction icon="back" label={t('voiceLabClose')} onPress={closeLab} />
       ) : (
@@ -215,7 +299,7 @@ export function VoiceReview({
             <Heading section title={t('voiceReviewTitle')} />
             {transcriptionReady && !recordingBusy && (
               <View accessibilityLiveRegion="polite">
-                <Copy muted>{t('voiceTranscriptReady')}</Copy>
+                <InfoBadge icon="check" tone="good" label={t('voiceTranscriptReady')} />
               </View>
             )}
             <Field
@@ -226,7 +310,7 @@ export function VoiceReview({
               editable={!searching && !recordingBusy}
               value={transcript}
               onChangeText={edit}
-              style={{ minHeight: 96, textAlignVertical: 'top' }}
+              style={{ minHeight: 88, textAlignVertical: 'top' }}
             />
             <Copy muted>{t('voiceLineHelp')}</Copy>
             {problem !== undefined && <Problem error={problem} />}
@@ -238,33 +322,49 @@ export function VoiceReview({
               onPress={match}
             />
           </View>
-          {!recordingBusy && lines && <Heading section title={t('voiceReviewMatches')} />}
+
+          {!recordingBusy && lines && (
+            <>
+              <View style={[styles.alertBanner, { backgroundColor: colors.selected }]}>
+                <Text style={[styles.strong, { fontSize: 13, color: colors.primary }]}>{t('voiceGuardrail')}</Text>
+              </View>
+              <Heading section title={t('voiceReviewMatches')} />
+            </>
+          )}
+
           {!recordingBusy &&
             lines?.map((line, index) => (
               <View key={index} style={styles.card}>
-                <Copy strong>{isolate(line.source)}</Copy>
-                {line.quantity === null ? (
-                  <InfoBadge warning icon="warning" label={t('reviewVoiceCount')} />
-                ) : (
-                  <View style={styles.row}>
+                <View style={styles.spread}>
+                  <Copy strong>{isolate(line.source)}</Copy>
+                  {line.status === 'matched' && line.matchType !== 'approximate' ? (
+                    <InfoBadge icon="check" tone="good" label={t('voiceMatchExact')} />
+                  ) : line.matchType === 'approximate' ? (
+                    <InfoBadge icon="warning" tone="warning" label={t('voiceApproximate')} />
+                  ) : null}
+                </View>
+
+                <View style={styles.row}>
+                  {line.quantity === null ? (
+                    <InfoBadge tone="warning" icon="warning" label={t('reviewVoiceCount')} />
+                  ) : (
                     <InfoBadge
                       icon="pack"
+                      tone="info"
                       label={t('voiceSuggestedQuantity', {
                         quantity: number(line.quantity),
                         unit: line.unit ? unit(line.unit, line.quantity) : t('voiceUnitUnspecified'),
                       })}
                     />
-                  </View>
-                )}
+                  )}
+                </View>
+
                 {line.packaging && <Copy muted>{t(line.packaging === 'glass' ? 'voiceGlass' : 'voicePlastic')}</Copy>}
                 {line.size && <Copy muted>{t('voiceRequestedSize', { size: isolate(line.size) })}</Copy>}
-                {line.matchType === 'approximate' ? (
-                  <InfoBadge warning icon="warning" label={t('voiceApproximate')} />
-                ) : (
-                  line.status !== 'matched' && (
-                    <Copy muted>{t(line.status === 'ambiguous' ? 'voiceAmbiguous' : 'voiceNoMatch')}</Copy>
-                  )
+                {line.matchType !== 'approximate' && line.status !== 'matched' && (
+                  <Copy muted>{t(line.status === 'ambiguous' ? 'voiceAmbiguous' : 'voiceNoMatch')}</Copy>
                 )}
+
                 {line.candidates.map((candidate) => (
                   <Button
                     key={candidate.id}
@@ -275,15 +375,27 @@ export function VoiceReview({
                     onPress={() => setChoice({ line: index, id: candidate.id })}
                   />
                 ))}
+
                 {choice?.line === index && (
                   <>
+                    <View style={styles.rule} />
                     <Copy strong>{t('voiceConfirmOffer')}</Copy>
                     {renderOffers(choice.id, line)}
                   </>
                 )}
               </View>
             ))}
-          {__DEV__ && !recordingBusy && !searching && <TextAction label={t('voiceLab')} onPress={() => setLab(true)} />}
+
+          {__DEV__ && !recordingBusy && !searching && (
+            <TextAction
+              icon="mic"
+              label={t('voiceLab')}
+              onPress={() => {
+                discardClip();
+                setLab(true);
+              }}
+            />
+          )}
         </>
       )}
     </>
@@ -306,7 +418,9 @@ function RecordingProgress({ deadline }: { deadline: number }) {
       accessibilityValue={{ min: 0, max: voiceSeconds, now: remaining }}
       style={layout.progress}
     >
-      <Text style={[styles.text, styles.muted]}>{t('voiceTimeLeft', { seconds: number(remaining) })}</Text>
+      <Text style={[styles.strong, styles.centerText, { color: colors.primary }]}>
+        {t('voiceTimeLeft', { seconds: number(remaining) })}
+      </Text>
       <View style={[layout.track, { backgroundColor: colors.selected }]}>
         <View style={{ width: `${(remaining / voiceSeconds) * 100}%`, backgroundColor: colors.primary, height: 6 }} />
       </View>
@@ -315,9 +429,40 @@ function RecordingProgress({ deadline }: { deadline: number }) {
 }
 
 const layout = StyleSheet.create({
-  captureHeader: { flexWrap: 'nowrap', gap: 12 },
-  captureCopy: { flex: 1, minWidth: 0 },
-  mic: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
-  progress: { gap: 4 },
+  heroCard: {
+    alignItems: 'center',
+    paddingVertical: 20,
+    gap: 14,
+  },
+  waveform: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 48,
+  },
+  waveBar: {
+    width: 7,
+    borderRadius: 4,
+  },
+  micOuter: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  micInner: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroCopy: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  progress: { gap: 6 },
   track: { height: 6, borderRadius: 3, overflow: 'hidden' },
 });

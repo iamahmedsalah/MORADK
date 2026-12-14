@@ -1,6 +1,6 @@
 # MORADK mobile design
 
-Use the [Soft Glass reference](soft-glass.md) with the choices implemented in the mobile theme and locale providers. The brand sources are the [supplied SVG](source/MORADK.svg) and [supplied image](source/MORADK-%20indde%20icon.jpg). The app sources its launcher icon and Android adaptive layers from `apps/mobile/assets/brand/`. The in-app header pairs the box mark with the live label **مورادك** or **MORADK**. Keep the mark's orientation in either language.
+Use the [Soft Glass reference](soft-glass.md) and the [MORADK Mobile — Soft Glass Figma file](https://www.figma.com/design/oaFReFgIbEZWHfPGutHqIB) with the choices implemented in the mobile theme and locale providers. The brand sources are the [supplied SVG](source/MORADK.svg) and [supplied image](source/MORADK-%20indde%20icon.jpg). The app sources its launcher icon and Android adaptive layers from `apps/mobile/assets/brand/`. The in-app header pairs the box mark with the live label **مورادك** or **MORADK**. Keep the mark's orientation in either language.
 
 ## Surfaces and interaction
 
