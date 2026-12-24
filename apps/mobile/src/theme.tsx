@@ -126,15 +126,22 @@ function createStyles(colors: typeof light, direction: 'ltr' | 'rtl', solid: boo
     card: {
       padding: 14,
       gap: 10,
+      overflow: 'hidden',
       backgroundColor: solid ? colors.solid : colors.surface,
       borderColor: solid ? colors.border : colors.hairline,
       borderWidth: 1,
-      borderRadius: 20,
-      shadowColor: '#0F172A',
-      shadowOpacity: 0.05,
-      shadowRadius: 16,
-      shadowOffset: { width: 0, height: 4 },
-      elevation: 2,
+      borderRadius: 22,
+      ...(Platform.OS === 'ios'
+        ? {
+            shadowColor: '#0F172A',
+            shadowOpacity: 0.05,
+            shadowRadius: 16,
+            shadowOffset: { width: 0, height: 4 },
+          }
+        : {
+            // Android hardware elevation on semi-transparent rgba views draws an inner white shadow plate.
+            elevation: solid ? 2 : 0,
+          }),
     },
     badge: {
       direction,
@@ -166,10 +173,10 @@ function createStyles(colors: typeof light, direction: 'ltr' | 'rtl', solid: boo
     inset: {
       gap: 6,
       padding: 12,
-      borderRadius: 14,
-      backgroundColor: colors.solid,
+      borderRadius: 16,
+      backgroundColor: solid ? colors.solid : colors.elevated,
       borderWidth: 1,
-      borderColor: colors.border,
+      borderColor: solid ? colors.border : colors.hairline,
     },
     price: { ...body, fontFamily: 'Cairo_700Bold', fontSize: 26 },
     feature: { direction, padding: 16, gap: 12, borderRadius: 24, backgroundColor: colors.selected },

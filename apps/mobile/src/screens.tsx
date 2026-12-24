@@ -1,7 +1,8 @@
 import type { Order } from '@moradk/api-client';
 import { BlurTargetView } from 'expo-blur';
 import { createContext, useContext, type ComponentRef, useRef, useState, type ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppIcon, type IconName } from './icons';
 import { useLocale } from './locale';
@@ -117,11 +118,16 @@ export function TabBar<T extends IconName>({
 }) {
   const { styles } = useTheme();
   const { direction } = useLocale();
+  const insets = useSafeAreaInsets();
   const target = useRef<ComponentRef<typeof BlurTargetView>>(null);
   const reduced = useReducedMotion();
-  const [height, setHeight] = useState(80);
+  const bottomOffset = Math.max(insets.bottom, 10);
+  const [height, setHeight] = useState(84);
   const dock = (
-    <View style={styles.tabBar} onLayout={(e) => setHeight(Math.ceil(e.nativeEvent.layout.height))}>
+    <View
+      style={[styles.tabBar, { bottom: bottomOffset }]}
+      onLayout={(e) => setHeight(Math.ceil(e.nativeEvent.layout.height) + bottomOffset)}
+    >
       <Glass dock dockTarget={children ? target : undefined}>
         <View style={styles.tabs} accessibilityRole="tablist">
           {tabs.map((tab) => (
@@ -264,7 +270,111 @@ export function useAction() {
   return { busy, error, run };
 }
 
+export function GlassBottomSheet({
+  visible,
+  title,
+  onClose,
+  footer,
+  children,
+}: {
+  visible: boolean;
+  title: string;
+  onClose: () => void;
+  footer?: ReactNode;
+  children: ReactNode;
+}) {
+  const { t, direction } = useLocale();
+  const { colors, styles } = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <View style={layout.sheetOverlay}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('back')}
+          style={StyleSheet.absoluteFill}
+          onPress={onClose}
+        />
+        <Glass
+          elevated
+          form
+          style={[
+            layout.sheetPanel,
+            {
+              direction,
+              paddingBottom: Math.max(insets.bottom, 16),
+              borderColor: colors.hairline,
+            },
+          ]}
+        >
+          <View style={[layout.sheetHandle, { backgroundColor: colors.border }]} />
+          <View style={[styles.spread, { direction, flexWrap: 'nowrap', paddingHorizontal: 16 }]}>
+            <Text accessibilityRole="header" numberOfLines={1} style={[styles.sectionHeading, { flex: 1 }]}>
+              {title}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('back')}
+              onPress={onClose}
+              style={[layout.sheetClose, { backgroundColor: colors.selected }]}
+            >
+              <AppIcon name="cancel" size={16} color={colors.ink} />
+            </Pressable>
+          </View>
+          <ScrollView
+            style={layout.sheetScroll}
+            contentContainerStyle={[layout.sheetContent, { direction }]}
+            keyboardShouldPersistTaps="handled"
+          >
+            {children}
+          </ScrollView>
+          {footer && <View style={layout.sheetFooter}>{footer}</View>}
+        </Glass>
+      </View>
+    </Modal>
+  );
+}
+
 const layout = StyleSheet.create({
   compact: { width: '100%', maxWidth: 500, alignSelf: 'center', paddingTop: 8, gap: 10 },
   authMark: { alignItems: 'center', paddingTop: 2 },
+  sheetOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(15, 23, 42, 0.36)',
+  },
+  sheetPanel: {
+    maxHeight: '82%',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    paddingTop: 10,
+    gap: 10,
+  },
+  sheetHandle: {
+    width: 40,
+    height: 4,
+    borderRadius: 999,
+    alignSelf: 'center',
+  },
+  sheetClose: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetScroll: {
+    flexGrow: 0,
+  },
+  sheetContent: {
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    gap: 12,
+  },
+  sheetFooter: {
+    paddingHorizontal: 16,
+    paddingTop: 6,
+  },
 });

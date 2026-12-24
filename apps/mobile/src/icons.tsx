@@ -10,6 +10,9 @@ import Check from 'lucide-react-native/icons/check';
 import ChevronDown from 'lucide-react-native/icons/chevron-down';
 import ChevronUp from 'lucide-react-native/icons/chevron-up';
 import ClipboardList from 'lucide-react-native/icons/clipboard-list';
+import Coffee from 'lucide-react-native/icons/coffee';
+import Cookie from 'lucide-react-native/icons/cookie';
+import Droplets from 'lucide-react-native/icons/droplets';
 import Ellipsis from 'lucide-react-native/icons/ellipsis';
 import Eye from 'lucide-react-native/icons/eye';
 import EyeOff from 'lucide-react-native/icons/eye-off';
@@ -26,6 +29,7 @@ import LogOut from 'lucide-react-native/icons/log-out';
 import Mail from 'lucide-react-native/icons/mail';
 import MapPin from 'lucide-react-native/icons/map-pin';
 import Mic from 'lucide-react-native/icons/mic';
+import Milk from 'lucide-react-native/icons/milk';
 import Minus from 'lucide-react-native/icons/minus';
 import Package from 'lucide-react-native/icons/package';
 import PackageSearch from 'lucide-react-native/icons/package-search';
@@ -39,6 +43,7 @@ import Settings from 'lucide-react-native/icons/settings';
 import ShieldCheck from 'lucide-react-native/icons/shield-check';
 import ShoppingCart from 'lucide-react-native/icons/shopping-cart';
 import SlidersHorizontal from 'lucide-react-native/icons/sliders-horizontal';
+import Sparkles from 'lucide-react-native/icons/sparkles';
 import Square from 'lucide-react-native/icons/square';
 import Store from 'lucide-react-native/icons/store';
 import Tag from 'lucide-react-native/icons/tag';
@@ -49,6 +54,7 @@ import Truck from 'lucide-react-native/icons/truck';
 import Upload from 'lucide-react-native/icons/upload';
 import UserRound from 'lucide-react-native/icons/user-round';
 import UserRoundPlus from 'lucide-react-native/icons/user-round-plus';
+import Wheat from 'lucide-react-native/icons/wheat';
 import X from 'lucide-react-native/icons/x';
 import { View } from 'react-native';
 
@@ -107,6 +113,12 @@ const icons = {
   settings: Settings,
   upload: Upload,
   bell: Bell,
+  coffee: Coffee,
+  cookie: Cookie,
+  droplets: Droplets,
+  milk: Milk,
+  sparkles: Sparkles,
+  wheat: Wheat,
 };
 
 export type IconName = keyof typeof icons;

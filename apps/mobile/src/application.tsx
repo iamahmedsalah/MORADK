@@ -689,12 +689,30 @@ function Workspace({ reduced }: { reduced: boolean }) {
       );
 
     return (
-      <>
+      <TabBar
+        tabs={tabs}
+        selected={tab === 'compare' ? 'cart' : tab}
+        scene={tab}
+        label={(id) => t(id === 'catalog' ? 'departments' : id)}
+        onSelect={(next) => {
+          setOpenVoiceOnHome(false);
+          setTab(next);
+        }}
+      >
         {tab === 'home' || tab === 'catalog' ? (
           <Catalog
             key={`${tab}:${openVoiceOnHome ? 'voice' : 'browse'}`}
             departments={tab === 'catalog'}
             initialVoice={openVoiceOnHome}
+            storeName={me.organizationName}
+            onAccount={() => {
+              setOpenVoiceOnHome(false);
+              setTab('account');
+            }}
+            onOrders={() => {
+              setOpenVoiceOnHome(false);
+              setTab('orders');
+            }}
             onDepartments={() => {
               setOpenVoiceOnHome(false);
               setTab('catalog');
@@ -728,7 +746,7 @@ function Workspace({ reduced }: { reduced: boolean }) {
           <Orders key="orders" onAddresses={() => setAddressBook(true)} />
         ) : (
           <ScreenScroll key="account">
-            <AppHeader mode="brand" />
+            <AppHeader mode="brand" storeName={me.organizationName} />
             <BusinessProfile me={me} />
             <AccountAddressesCard onManage={() => setAddressBook(true)} />
             <MediaUploadSection kind="document" />
@@ -741,16 +759,7 @@ function Workspace({ reduced }: { reduced: boolean }) {
             <Button icon="logout" light label={t('signOut')} onPress={signOut} />
           </ScreenScroll>
         )}
-        <TabBar
-          tabs={tabs}
-          selected={tab === 'compare' ? 'cart' : tab}
-          label={(id) => t(id === 'catalog' ? 'departments' : id)}
-          onSelect={(next) => {
-            setOpenVoiceOnHome(false);
-            setTab(next);
-          }}
-        />
-      </>
+      </TabBar>
     );
   }
 

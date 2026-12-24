@@ -9,8 +9,8 @@ import {
   type Quote,
 } from '@moradk/api-client';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
-import { Alert, Keyboard, Modal, Pressable, Text, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Alert, Keyboard, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppHeader, useCartBadgeCount } from './app-header';
@@ -34,7 +34,7 @@ import { isolate, useLocale } from './locale';
 import { OfferSheet } from './offer-sheet';
 import { PackField } from './pack-field';
 import { packSteps } from './pack-steps';
-import { Heading, OrderBadge, Result, ScreenScroll, StateCard } from './screens';
+import { GlassBottomSheet, Heading, OrderBadge, Result, ScreenScroll, StateCard } from './screens';
 import { session } from './session';
 import { Glass, useTheme } from './theme';
 import { Button, Copy, Field, InfoBadge, Loading, Problem, TextAction, westernDigits, wholeNumber } from './ui';
@@ -72,18 +72,25 @@ export function Pages({
 export function Catalog({
   departments,
   initialVoice = false,
+  storeName,
+  onAccount,
+  onOrders,
   onDepartments,
   onCart,
   registerBack,
 }: {
   departments: boolean;
   initialVoice?: boolean;
+  storeName?: string;
+  onAccount?: () => void;
+  onOrders?: () => void;
   onDepartments: () => void;
   onCart?: () => void;
   registerBack: (action: () => void) => () => void;
 }) {
   const { t, language, number, unit } = useLocale();
   const { styles } = useTheme();
+  const searchInput = useRef<ComponentRef<typeof TextInput>>(null);
   const [draft, setDraft] = useState('');
   const [search, setSearch] = useState('');
   const [suggest, setSuggest] = useState('');
@@ -229,6 +236,10 @@ export function Catalog({
     <ScreenScroll key="browse">
       <AppHeader
         mode="brand"
+        storeName={storeName}
+        onAccountPress={onAccount}
+        onSearchPress={() => searchInput.current?.focus()}
+        onOrdersPress={onOrders}
         addressLabel={savedAddress?.label}
         onAddressPress={openAddresses}
         cartCount={cartCount}
@@ -236,18 +247,20 @@ export function Catalog({
         onVoicePress={() => setVoice(true)}
       />
       <CatalogSearchBar
+        inputRef={searchInput}
         value={draft}
         onChangeText={setDraft}
         onSearch={submit}
-        onVoice={() => setVoice(true)}
-        onFilter={() => setFiltersOpen(!filtersOpen)}
+        onClear={clearSearch}
+        onFilter={() => setFiltersOpen(true)}
         filterCount={filterCount}
       />
-      {!narrow && !departments && !filtersOpen && (
+      {!narrow && !departments && (
         <QuickActionsStrip
           onDepartments={onDepartments}
           onVoice={() => setVoice(true)}
           onCart={onCart}
+          onOrders={onOrders}
           onOffers={() => {
             setAvailableOnly(true);
             setOffset(0);
@@ -257,11 +270,11 @@ export function Catalog({
       {!departments && categories.length > 0 && (
         <CategoryChips categories={categories} selectedId={categoryId} onSelect={chooseCategory} />
       )}
-      {!narrow && !departments && !filtersOpen && <WholesaleBanner addressLabel={savedAddress?.label} />}
+      {!narrow && !departments && <WholesaleBanner addressLabel={savedAddress?.label} onBrowse={onDepartments} />}
       {showSuggestions && (
         <Result result={suggestions} cached={!!suggestions.data}>
           {!!suggestions.data?.suggestions.length && (
-            <View style={styles.card}>
+            <Glass style={styles.card}>
               <Copy strong>{t('searchSuggestions')}</Copy>
               {suggestions.data.suggestions.map((item) => (
                 <TextAction
@@ -271,109 +284,111 @@ export function Catalog({
                   onPress={() => openProduct(item)}
                 />
               ))}
-            </View>
+            </Glass>
           )}
         </Result>
       )}
-      <View style={styles.spread}>
+      <View style={[styles.spread, { flexWrap: 'nowrap' }]}>
         {narrow ? (
-          <View style={styles.headerTitle}>
-            <Copy strong>{search ? isolate(search) : t('searchResults')}</Copy>
-          </View>
+          <Copy strong>{search ? isolate(search) : t('searchResults')}</Copy>
         ) : (
-          <View style={styles.headerTitle}>
-            <Heading section title={t(departments ? 'departments' : 'catalogProducts')} />
-          </View>
+          <Heading section title={t(departments ? 'departments' : 'catalogProducts')} />
         )}
-        <Button
-          icon={filtersOpen ? 'collapse' : 'expand'}
-          light
-          expanded={filtersOpen}
-          label={filterLabel}
-          onPress={() => setFiltersOpen(!filtersOpen)}
-        />
+        {filterCount > 0 && <TextAction icon="cancel" label={t('clearSearchFilters')} onPress={clearFilters} />}
       </View>
-      {filtersOpen && (
-        <View style={styles.card}>
-          {filterCount > 0 && <TextAction icon="cancel" label={t('clearSearchFilters')} onPress={clearFilters} />}
-          <Result result={facets} cached={!!facets.data}>
-            <View style={styles.row}>
-              <Button label={t('allCategories')} selected={!categoryId} light onPress={() => chooseCategory()} />
-              {categories.map(({ id, name, nameEn }) => (
-                <Button
-                  key={id}
-                  label={language === 'en' ? (nameEn ?? name) : name}
-                  selected={categoryId === id}
-                  light
-                  onPress={() => chooseCategory(id)}
-                />
-              ))}
-            </View>
-          </Result>
-          {addressId ? (
-            <Button
-              icon="map"
-              label={t('catalogInArea')}
-              light
-              selected={inArea}
-              onPress={() => {
-                setAvailableOnly(!inArea);
-                setOffset(0);
-              }}
-            />
-          ) : (
-            <TextAction icon="map" label={t('pickAddress')} onPress={openAddresses} />
-          )}
+
+      <GlassBottomSheet
+        visible={filtersOpen}
+        title={filterLabel}
+        onClose={() => setFiltersOpen(false)}
+        footer={<Button icon="check" label={t('applyFilters')} onPress={() => setFiltersOpen(false)} />}
+      >
+        {filterCount > 0 && <TextAction icon="cancel" label={t('clearSearchFilters')} onPress={clearFilters} />}
+        <Result result={facets} cached={!!facets.data}>
           <View style={styles.row}>
-            <Button
-              label={t('anySaleUnit')}
-              light
-              selected={!saleUnit}
-              onPress={() => {
-                setSaleUnit(undefined);
-                setOffset(0);
-              }}
-            />
-            {['carton', 'bag', 'bundle', 'box', 'bottle', 'piece'].map((code) => (
-              <Button
-                key={code}
-                label={unit(code)}
-                selected={saleUnit === code}
-                light
-                onPress={() => {
-                  setSaleUnit(code === saleUnit ? undefined : code);
-                  setOffset(0);
-                }}
-              />
-            ))}
-          </View>
-          <Field label={t('searchBrands')} value={brandDraft} onChangeText={setBrandDraft} maxLength={80} />
-          <View style={styles.row}>
-            <Button
-              label={t('allBrands')}
-              light
-              selected={!brandId}
-              onPress={() => {
-                setBrand(undefined);
-                setOffset(0);
-              }}
-            />
-            {brands?.slice(0, 25).map(({ id, name, nameEn }) => (
+            <Button label={t('allCategories')} selected={!categoryId} light onPress={() => chooseCategory()} />
+            {categories.map(({ id, name, nameEn }) => (
               <Button
                 key={id}
                 label={language === 'en' ? (nameEn ?? name) : name}
-                selected={brandId === id}
+                selected={categoryId === id}
                 light
-                onPress={() => {
-                  setBrand(id === brandId ? undefined : id);
-                  setOffset(0);
-                }}
+                onPress={() => chooseCategory(id)}
               />
             ))}
           </View>
+        </Result>
+        {addressId ? (
+          <Button
+            icon="map"
+            label={t('catalogInArea')}
+            light
+            selected={inArea}
+            onPress={() => {
+              setAvailableOnly(!inArea);
+              setOffset(0);
+            }}
+          />
+        ) : (
+          <TextAction
+            icon="map"
+            label={t('pickAddress')}
+            onPress={() => {
+              setFiltersOpen(false);
+              openAddresses();
+            }}
+          />
+        )}
+        <View style={styles.row}>
+          <Button
+            label={t('anySaleUnit')}
+            light
+            selected={!saleUnit}
+            onPress={() => {
+              setSaleUnit(undefined);
+              setOffset(0);
+            }}
+          />
+          {['carton', 'bag', 'bundle', 'box', 'bottle', 'piece'].map((code) => (
+            <Button
+              key={code}
+              label={unit(code)}
+              selected={saleUnit === code}
+              light
+              onPress={() => {
+                setSaleUnit(code === saleUnit ? undefined : code);
+                setOffset(0);
+              }}
+            />
+          ))}
         </View>
-      )}
-      {departments && !narrow && !filtersOpen && (
+        <Field label={t('searchBrands')} value={brandDraft} onChangeText={setBrandDraft} maxLength={80} />
+        <View style={styles.row}>
+          <Button
+            label={t('allBrands')}
+            light
+            selected={!brandId}
+            onPress={() => {
+              setBrand(undefined);
+              setOffset(0);
+            }}
+          />
+          {brands?.slice(0, 25).map(({ id, name, nameEn }) => (
+            <Button
+              key={id}
+              label={language === 'en' ? (nameEn ?? name) : name}
+              selected={brandId === id}
+              light
+              onPress={() => {
+                setBrand(id === brandId ? undefined : id);
+                setOffset(0);
+              }}
+            />
+          ))}
+        </View>
+      </GlassBottomSheet>
+
+      {departments && !narrow && (
         <Result result={facets} cached={!!facets.data}>
           {facets.data && categories.length === 0 && <Copy muted>{t('noDepartments')}</Copy>}
           {categories.length > 0 && <DepartmentTiles categories={categories} onSelect={chooseCategory} />}
@@ -1015,9 +1030,9 @@ export function Cart({
               </StateCard>
             ) : (
               <>
-                <View style={styles.card}>
-                  <View style={styles.spread}>
-                    <View style={{ flexShrink: 1 }}>
+                <Glass style={styles.card}>
+                  <View style={[styles.spread, { flexWrap: 'nowrap', gap: 10 }]}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
                       <DetailRow
                         icon="store"
                         title={isolate(cart.data.supplierName ?? '')}
@@ -1028,8 +1043,10 @@ export function Cart({
                         }
                       />
                     </View>
-                    <TextAction
+                    <Button
                       icon="map"
+                      iconOnly
+                      light
                       label={t('changeAddressShort')}
                       disabled={busy}
                       onPress={() => setAddressPickerOpen(!addressPickerOpen)}
@@ -1060,10 +1077,10 @@ export function Cart({
                       <TextAction icon="plus" label={t('manageAddresses')} disabled={busy} onPress={onAddresses} />
                     </View>
                   )}
-                </View>
+                </Glass>
 
                 {cart.data.lines.map((line) => (
-                  <View key={line.offerId} style={styles.card}>
+                  <Glass key={line.offerId} style={styles.card}>
                     <DetailRow
                       icon="pack"
                       title={isolate(line.productName)}
@@ -1087,7 +1104,7 @@ export function Cart({
                       busy={busy}
                       onSave={(packs) => changePacks(line.offerId, packs)}
                     />
-                  </View>
+                  </Glass>
                 ))}
 
                 {dirty && <InfoBadge icon="warning" tone="warning" label={t('saveBeforeQuote')} />}
@@ -1263,14 +1280,12 @@ function CartQuantity({
   );
 }
 
-export function Orders({ onAddresses }: { onAddresses?: () => void }) {
+export function Orders(_props?: { onAddresses?: () => void }) {
   const { t, amount, date, number } = useLocale();
   const { styles, colors } = useTheme();
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState<string>();
   const [filter, setFilter] = useState<'all' | 'active' | 'delivered'>('all');
-  const addresses = useAddresses();
-  const savedAddress = addresses.data?.find((address) => address.isDefault) ?? addresses.data?.[0];
   const orders = useQuery({
     queryKey: ['orders', offset],
     queryFn: async ({ signal }) => expectData(await api.GET('/orders', { signal, params: { query: { offset } } })),
@@ -1299,41 +1314,40 @@ export function Orders({ onAddresses }: { onAddresses?: () => void }) {
         void orders.refetch();
       }}
     >
-      <AppHeader mode="brand" addressLabel={savedAddress?.label} onAddressPress={onAddresses} />
-      <View style={styles.spread}>
-        <Heading title={t('orders')} />
-        {orders.data && <Copy muted>{t('ordersCountLabel', { count: number(items.length) })}</Copy>}
-      </View>
-      <View style={styles.row}>
-        {(
-          [
-            ['all', 'ordersFilterAll'],
-            ['active', 'ordersFilterActive'],
-            ['delivered', 'ordersFilterDelivered'],
-          ] as const
-        ).map(([key, labelKey]) => {
-          const active = filter === key;
-          return (
-            <Pressable
-              key={key}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              onPress={() => setFilter(key)}
-              style={{
-                paddingVertical: 7,
-                paddingHorizontal: 14,
-                borderRadius: 999,
-                borderWidth: 1,
-                backgroundColor: active ? colors.primary : colors.solid,
-                borderColor: active ? colors.primary : colors.border,
-              }}
-            >
-              <Text style={[styles.strong, { fontSize: 13, color: active ? colors.onPrimary : colors.ink }]}>
-                {t(labelKey)}
-              </Text>
-            </Pressable>
-          );
-        })}
+      <AppHeader mode="subpage" title={t('orders')} />
+      <View style={[styles.spread, { flexWrap: 'nowrap' }]}>
+        <View style={styles.row}>
+          {(
+            [
+              ['all', 'ordersFilterAll'],
+              ['active', 'ordersFilterActive'],
+              ['delivered', 'ordersFilterDelivered'],
+            ] as const
+          ).map(([key, labelKey]) => {
+            const active = filter === key;
+            return (
+              <Pressable
+                key={key}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => setFilter(key)}
+                style={{
+                  paddingVertical: 7,
+                  paddingHorizontal: 14,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  backgroundColor: active ? colors.primary : colors.elevated,
+                  borderColor: active ? colors.primary : colors.hairline,
+                }}
+              >
+                <Text style={[styles.strong, { fontSize: 13, color: active ? colors.onPrimary : colors.ink }]}>
+                  {t(labelKey)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        {orders.data && items.length > 0 && <InfoBadge icon="orders" tone="info" label={number(items.length)} />}
       </View>
       <Result result={orders} cached={!!orders.data}>
         {items.length === 0 && <StateCard title={t('noOrders')} icon="orders" />}

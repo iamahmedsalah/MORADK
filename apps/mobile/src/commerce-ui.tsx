@@ -8,11 +8,11 @@ import { Copy } from './ui';
 export function DetailRow({ icon, title, subtitle }: { icon: IconName; title: string; subtitle?: string }) {
   const { styles, colors } = useTheme();
   return (
-    <View style={styles.screenHeader}>
+    <View style={[styles.row, { flexWrap: 'nowrap', gap: 10 }]}>
       <View style={styles.symbol}>
-        <AppIcon name={icon} color={colors.ink} size={22} />
+        <AppIcon name={icon} color={colors.primary} size={20} />
       </View>
-      <View style={styles.headerTitle}>
+      <View style={{ flexShrink: 1, minWidth: 0, gap: 2 }}>
         <Copy strong>{title}</Copy>
         {subtitle && <Copy muted>{subtitle}</Copy>}
       </View>

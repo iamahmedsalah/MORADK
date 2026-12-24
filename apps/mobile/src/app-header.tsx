@@ -21,7 +21,11 @@ export function useCartBadgeCount(enabled = true) {
 export function AppHeader({
   mode = 'brand',
   title,
+  storeName,
   onBack,
+  onAccountPress,
+  onSearchPress,
+  onOrdersPress,
   addressLabel,
   onAddressPress,
   cartCount,
@@ -32,7 +36,11 @@ export function AppHeader({
 }: {
   mode?: 'brand' | 'subpage';
   title?: string;
+  storeName?: string;
   onBack?: () => void;
+  onAccountPress?: () => void;
+  onSearchPress?: () => void;
+  onOrdersPress?: () => void;
   addressLabel?: string;
   onAddressPress?: () => void;
   cartCount?: number;
@@ -48,20 +56,39 @@ export function AppHeader({
     return (
       <View style={[layout.brandWrap, { direction }]}>
         <View style={[layout.topRow, { direction }]}>
-          <Glass elevated style={[layout.brandPill, { direction }]}>
-            <BrandMark />
-            <Text style={styles.brand}>{t('brand')}</Text>
-          </Glass>
+          {onAccountPress ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={storeName ?? t('account')}
+              onPress={onAccountPress}
+              style={({ pressed }) => [{ flexShrink: 1 }, pressed && { opacity: 0.85 }]}
+            >
+              <Glass elevated style={[layout.accountPill, { direction }]}>
+                <View style={[layout.accountIcon, { backgroundColor: colors.selected }]}>
+                  <AppIcon name="store" size={15} color={colors.primary} />
+                </View>
+                <Text numberOfLines={1} style={[styles.strong, { fontSize: 14, flexShrink: 1 }]}>
+                  {storeName ? isolate(storeName) : t('brand')}
+                </Text>
+                <AppIcon name="expand" size={14} color={colors.muted} />
+              </Glass>
+            </Pressable>
+          ) : (
+            <Glass elevated style={[layout.brandPill, { direction }]}>
+              <BrandMark />
+              <Text style={styles.brand}>{t('brand')}</Text>
+            </Glass>
+          )}
           <View style={[layout.circleGroup, { direction }]}>
-            {onVoicePress && (
+            {onSearchPress && (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={t('voiceSearch')}
-                onPress={onVoicePress}
+                accessibilityLabel={t('search')}
+                onPress={onSearchPress}
                 style={({ pressed }) => [pressed && { opacity: 0.8 }]}
               >
                 <Glass elevated style={layout.circleBtn}>
-                  <AppIcon name="mic" size={18} color={colors.primary} />
+                  <AppIcon name="search" size={18} color={colors.ink} />
                 </Glass>
               </Pressable>
             )}
@@ -84,26 +111,73 @@ export function AppHeader({
                 </Glass>
               </Pressable>
             )}
+            {onVoicePress && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('voiceSearch')}
+                onPress={onVoicePress}
+                style={({ pressed }) => [pressed && { opacity: 0.8 }]}
+              >
+                <Glass elevated style={layout.circleBtn}>
+                  <AppIcon name="mic" size={18} color={colors.primary} />
+                </Glass>
+              </Pressable>
+            )}
             {showLanguage && <EntryLanguage disabled={busy} />}
           </View>
         </View>
+
         {onAddressPress && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={addressLabel ? t('deliveryDestination', { address: addressLabel }) : t('pickAddress')}
-            onPress={onAddressPress}
-            style={({ pressed }) => [pressed && { opacity: 0.85 }]}
-          >
-            <Glass style={[layout.addressBar, { direction }]}>
-              <View style={[layout.startGroup, { direction, flex: 1 }]}>
-                <AppIcon name="map" size={15} color={colors.primary} />
-                <Text numberOfLines={1} style={[styles.strong, layout.pillText, { color: colors.ink, flexShrink: 1 }]}>
-                  {addressLabel ? isolate(addressLabel) : t('pickAddress')}
-                </Text>
-              </View>
-              <AppIcon name="expand" size={15} color={colors.muted} />
-            </Glass>
-          </Pressable>
+          <View style={[layout.secondRow, { direction }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={addressLabel ? t('deliveryDestination', { address: addressLabel }) : t('pickAddress')}
+              onPress={onAddressPress}
+              style={({ pressed }) => [{ flex: 1, minWidth: 0 }, pressed && { opacity: 0.85 }]}
+            >
+              <Glass style={[layout.addressBar, { direction }]}>
+                <View style={[layout.startGroup, { direction, flex: 1 }]}>
+                  <AppIcon name="map" size={15} color={colors.primary} />
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.strong, layout.pillText, { color: colors.ink, flexShrink: 1 }]}
+                  >
+                    {addressLabel ? isolate(addressLabel) : t('pickAddress')}
+                  </Text>
+                </View>
+                <AppIcon name="expand" size={14} color={colors.muted} />
+              </Glass>
+            </Pressable>
+
+            {onCartPress && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('cart')}
+                onPress={onCartPress}
+                style={({ pressed }) => [pressed && { opacity: 0.85 }]}
+              >
+                <Glass elevated style={[layout.balancePill, { direction, borderColor: colors.warning }]}>
+                  <AppIcon name="pack" size={14} color={colors.warning} />
+                  <Text style={[styles.strong, { fontSize: 13, fontVariant: ['tabular-nums'] }]}>
+                    {number(cartCount ?? 0)}
+                  </Text>
+                </Glass>
+              </Pressable>
+            )}
+
+            {onOrdersPress && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('orders')}
+                onPress={onOrdersPress}
+                style={({ pressed }) => [pressed && { opacity: 0.85 }]}
+              >
+                <Glass style={layout.smallCircleBtn}>
+                  <AppIcon name="history" size={16} color={colors.ink} />
+                </Glass>
+              </Pressable>
+            )}
+          </View>
         )}
       </View>
     );
@@ -178,17 +252,55 @@ const layout = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
-    minHeight: 44,
+    minHeight: 42,
+  },
+  accountPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    minHeight: 42,
+    maxWidth: 210,
+  },
+  accountIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   circleGroup: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   circleBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  balancePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 12,
+    minHeight: 38,
+    borderRadius: 999,
+    borderWidth: 1.5,
+  },
+  smallCircleBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
   },
