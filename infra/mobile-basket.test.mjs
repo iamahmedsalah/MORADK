@@ -58,7 +58,7 @@ test('checkout preserves the same confirmation for transport and uncertain respo
 });
 
 import { sampleOffers } from '../apps/mobile/src/comparison-fixture.ts';
-import { comparisonGroups, minor } from '../apps/mobile/src/comparison.ts';
+import { activeChoice, comparisonGroups, minor } from '../apps/mobile/src/comparison.ts';
 
 test('comparison uses delivered prices, groups only equivalent offers and preserves preferences', () => {
   for (const english of [true, false]) {
@@ -109,4 +109,46 @@ test('checkout preview keeps tax inclusive and matches the comparison until quan
     assert.equal(checkoutQuoteError(quote, 'dokki', 1, expires + 600000), 'QUOTE_EXPIRED');
     assert.equal(sampleQuote(offer, [3, 3], english, expires).snapshot.totals.totalMinor, 299000);
   }
+});
+
+test('basket prioritizes the requested outcome, then balance, cost and remaining feasible offers', () => {
+  const [cheap, balanced, fast] = sampleOffers(true);
+  const split = { strategy: 'best_combination', available: false, unavailableReason: 'MULTI_SUPPLIER_DISABLED' };
+  const results = [fast, cheap, balanced, split];
+  assert.equal(activeChoice(results), balanced);
+  assert.equal(activeChoice(results, 'fastest'), fast);
+  assert.equal(activeChoice(results, 'lowest_total_cost'), cheap);
+  assert.equal(activeChoice([fast, cheap, split], 'balanced'), cheap);
+  assert.equal(activeChoice([fast, split]), fast);
+  assert.equal(activeChoice([split]), undefined);
+  assert.deepEqual(comparisonGroups(results).unavailable, [split]);
+  const tied = { ...cheap, strategy: 'fastest' };
+  assert.equal(activeChoice([cheap, tied], 'fastest'), tied);
+});
+
+import { allocationExample } from '../apps/mobile/src/allocation-fixture.ts';
+test('split preview compares delivered totals, minimums, coverage and tie breaks', () => {
+  const { single, split, fastest, saving, best } = allocationExample('saving');
+  assert.equal(single.total, 53000);
+  assert.equal(split.total, 50000);
+  assert.equal(saving, 3000);
+  assert.equal(best, split);
+  assert.equal(fastest.total, 55000);
+  assert.equal(fastest.days, 1);
+  assert.equal(best.days, 2);
+  assert.deepEqual(
+    split.shipments.map((s) => s.total),
+    [33000, 17000],
+  );
+  assert.equal(allocationExample('shipping').saving, -1000);
+  const tie = allocationExample('tie');
+  assert.equal(tie.saving, 0);
+  assert.equal(tie.best, tie.single);
+  const minimum = allocationExample('minimum');
+  assert.equal(minimum.split.total, 63000);
+  assert.equal(minimum.best, minimum.single);
+  const partial = allocationExample('splitOnly');
+  assert.equal(partial.saving, null);
+  assert.equal(partial.best.total, 50000);
+  assert.equal(allocationExample('missing').best, undefined);
 });

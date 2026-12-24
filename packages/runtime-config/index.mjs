@@ -91,6 +91,7 @@ export function validateConfig(target, env, release = false) {
 
   if (target === 'api') {
     check('PORT', validPort);
+    check('RECOMMENDATION_ALLOCATION_PORT', validPort);
     const topsisPort = check('RECOMMENDATION_TOPSIS_PORT', validPort);
     check('RECOMMENDATION_RANKING_POLICY', parseRecommendationRankingPolicy, Boolean(topsisPort));
     for (const key of ['DEEPGRAM_API_KEY', 'GROQ_API_KEY']) check(key, (value) => /^[\x21-\x7e]{1,512}$/.test(value));

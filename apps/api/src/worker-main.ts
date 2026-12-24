@@ -8,6 +8,7 @@ import { Db } from './db.js';
 import { Outbox } from './outbox.js';
 import { pruneRecommendationSnapshots } from './recommendations.js';
 import { configure, log } from './runtime.js';
+import { releaseExpiredStock } from './stock.js';
 
 async function main() {
   if (!configure('worker')) {
@@ -36,6 +37,7 @@ async function main() {
           await accounts.prune();
           await registration.prune();
           await pruneRecommendationSnapshots(db);
+          await releaseExpiredStock(db);
         }
         if (notifications || mail || signupMail) continue;
       } catch {

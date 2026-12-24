@@ -111,7 +111,7 @@ if (__DEV__) {
         } catch {
           // Non-JSON error body
         }
-        console.error(`${line}${detail}`);
+        console.warn(`${line}${detail}`);
       } else {
         console.info(line);
       }
@@ -123,7 +123,7 @@ if (__DEV__) {
       if (request.signal.aborted) {
         console.info(line);
       } else {
-        console.error(line);
+        console.warn(line);
       }
     },
   };

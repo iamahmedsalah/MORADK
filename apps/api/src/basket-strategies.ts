@@ -12,7 +12,7 @@ export const strategyUnavailableReasons = [
 
 export type Strategy = (typeof strategyNames)[number];
 type UnavailableReason = (typeof strategyUnavailableReasons)[number];
-type Basket = Awaited<ReturnType<Catalog['eligibleBasketOptions']>>;
+type Basket = Omit<Awaited<ReturnType<Catalog['eligibleBasketOptions']>>, 'inputs'>;
 type Option = Basket['options'][number];
 type RankableOption = Pick<Option, 'deliveryDays'> & { totals: Pick<Option['totals'], 'totalMinor'> };
 
@@ -122,12 +122,8 @@ export function basketStrategies(
   const validUntil = basket.generatedAt.getTime() + 10 * 60_000;
   const fastest = pickFastest(basket.options);
   const results = [
-    allowMultipleSuppliers
-      ? unavailable('lowest_total_cost', 'OPTIMIZATION_UNAVAILABLE')
-      : singleSupplier('lowest_total_cost', basket.options[0], validUntil),
-    allowMultipleSuppliers
-      ? unavailable('fastest', 'OPTIMIZATION_UNAVAILABLE')
-      : singleSupplier('fastest', fastest, validUntil),
+    singleSupplier('lowest_total_cost', basket.options[0], validUntil),
+    singleSupplier('fastest', fastest, validUntil),
     balanced(basket.options, fastest, validUntil, rankingPolicy),
     unavailable('best_combination', allowMultipleSuppliers ? 'OPTIMIZATION_UNAVAILABLE' : 'MULTI_SUPPLIER_DISABLED'),
   ];

@@ -249,17 +249,38 @@ function AddressForm({ address, onBack }: { address?: Address; onBack: () => voi
     queryFn: async ({ signal }) => expectData(await api.GET('/delivery-zones', { signal })),
   });
   const [zoneCode, setZone] = useState(address?.zoneCode ?? '');
+  const [zoneSearch, setZoneSearch] = useState('');
   const [label, setLabel] = useState(address?.label ?? '');
   const [details, setDetails] = useState(address?.details ?? '');
   const { busy, error, run } = useAction();
+
+  const filteredZones = (zones.data ?? []).filter((zone) => {
+    const q = zoneSearch.trim().toLowerCase();
+    if (!q) return true;
+    return zone.name.toLowerCase().includes(q) || zone.code.toLowerCase().includes(q);
+  });
+  const quickLabels = [
+    t('addressLabelShop'),
+    t('addressLabelWarehouse'),
+    t('addressLabelBranch'),
+    t('addressLabelHome'),
+  ];
+
   return (
     <>
       <AppHeader mode="subpage" title={t(address ? 'editAddress' : 'addAddress')} onBack={onBack} busy={busy} />
       <View style={styles.card}>
-        <Copy strong>{t('supplierZones')}</Copy>
+        <Field
+          label={t('supplierZones')}
+          placeholder={t('searchZonePlaceholder')}
+          value={zoneSearch}
+          onChangeText={setZoneSearch}
+          maxLength={60}
+          editable={!busy}
+        />
         <Result result={zones}>
           <View style={styles.row}>
-            {zones.data?.map((zone) => (
+            {filteredZones.map((zone) => (
               <Button
                 key={zone.code}
                 label={zone.name}
@@ -271,6 +292,22 @@ function AddressForm({ address, onBack }: { address?: Address; onBack: () => voi
             ))}
           </View>
         </Result>
+      </View>
+
+      <View style={styles.card}>
+        <Copy strong>{t('addressQuickLabels')}</Copy>
+        <View style={styles.row}>
+          {quickLabels.map((preset) => (
+            <Button
+              key={preset}
+              label={preset}
+              light
+              disabled={busy}
+              selected={label.trim() === preset}
+              onPress={() => setLabel(preset)}
+            />
+          ))}
+        </View>
         <Field label={t('addressName')} value={label} onChangeText={setLabel} maxLength={80} editable={!busy} />
         <Field
           label={t('addressDetails')}

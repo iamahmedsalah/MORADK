@@ -35,7 +35,16 @@ export function Supplier({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
   const router = useRouter();
   const [tab, setTab] = useState<(typeof tabs)[number]>('orders');
   return (
-    <>
+    <TabBar
+      tabs={tabs}
+      selected={tab}
+      label={(id) => t(messages[id])}
+      onSelect={setTab}
+      shortLabel={(id) =>
+        t(({ catalog: 'dockOffers', orders: 'dockOrders', account: 'dockAccount', map: 'dockZones' } as const)[id])
+      }
+      scene={tab}
+    >
       <ScreenScroll key={tab}>
         <Heading title={t(messages[tab])} />
         {tab === 'orders' && <SupplierOrders />}
@@ -52,8 +61,7 @@ export function Supplier({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
           </>
         )}
       </ScreenScroll>
-      <TabBar tabs={tabs} selected={tab} label={(id) => t(messages[id])} onSelect={setTab} />
-    </>
+    </TabBar>
   );
 }
 

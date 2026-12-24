@@ -9,9 +9,8 @@ import { DetailRow, MoneyRow } from './commerce-ui';
 import { AppIcon } from './icons';
 import { isolate, useLocale } from './locale';
 import { MotionCard } from './motion';
-import { Heading } from './screens';
 import { useTheme } from './theme';
-import { Button, Copy, InfoBadge } from './ui';
+import { Button, Copy, InfoBadge, StickyBar } from './ui';
 
 export function CheckoutReview({
   quote,
@@ -104,15 +103,27 @@ export function CheckoutReview({
       {showPrice && (
         <>
           <View style={styles.card}>
+            <Text style={[styles.strong, styles.muted, { fontSize: 12 }]}>{t('checkoutStepAddress')}</Text>
             <DetailRow
               icon="map"
-              title={`${isolate(address.label)} · ${t('deliveryAddress')}`}
+              title={isolate(address.label)}
               subtitle={`${isolate(address.details)} · ${isolate(quote.snapshot.supplierName)}`}
             />
           </View>
 
           <View style={styles.card}>
-            <Heading section title={t('reviewItems')} />
+            <Text style={[styles.strong, styles.muted, { fontSize: 12 }]}>{t('checkoutStepPayment')}</Text>
+            <View style={styles.spread}>
+              <View style={styles.row}>
+                <AppIcon name="cash" color={colors.warning} />
+                <Text style={[styles.strong, { color: colors.ink }]}>{t('dueOnDelivery')}</Text>
+              </View>
+              <InfoBadge icon="cash" tone="warning" label={t('cashOnDelivery')} />
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <Text style={[styles.strong, styles.muted, { fontSize: 12 }]}>{t('checkoutStepSummary')}</Text>
             {lines.map((line) => (
               <View key={line.offerId} style={styles.inset}>
                 <Copy strong>{isolate(line.productName)}</Copy>
@@ -134,10 +145,7 @@ export function CheckoutReview({
                 />
               </View>
             ))}
-          </View>
-
-          <View style={styles.card}>
-            <Heading section title={t('checkoutQuoteCardTitle')} />
+            <View style={styles.rule} />
             <MoneyRow label={t('goodsLabel')} value={totals.merchandiseMinor} />
             <MoneyRow label={t('taxLabel')} value={totals.taxMinor} />
             {totals.discountMinor > 0 && <MoneyRow label={t('discountLabel')} value={-totals.discountMinor} />}
@@ -148,16 +156,6 @@ export function CheckoutReview({
               <Text style={[styles.price, { color: colors.primary }]}>{isolate(amount(totals.totalMinor))}</Text>
             </View>
             <Copy muted>{t('expires', { date: date(quote.expiresAt) })}</Copy>
-          </View>
-
-          <View style={styles.alertBanner}>
-            <View style={styles.spread}>
-              <View style={styles.row}>
-                <AppIcon name="cash" color={colors.warning} />
-                <Text style={[styles.strong, { color: colors.warning }]}>{t('dueOnDelivery')}</Text>
-              </View>
-              <InfoBadge icon="cash" tone="warning" label={t('cashOnDelivery')} />
-            </View>
           </View>
 
           {selected?.available && selected.items[0] && (
@@ -184,13 +182,11 @@ export function CheckoutReview({
           onPress={onRefresh}
         />
       ) : (
-        <Button
-          icon="check"
-          label={
-            checkingOrder
-              ? t('checkoutRetryConfirmation')
-              : t('confirmOrderWithTotal', { amount: amount(totals.totalMinor) })
-          }
+        <StickyBar
+          label={t('receiptPayable')}
+          value={isolate(amount(totals.totalMinor))}
+          ctaLabel={checkingOrder ? t('checkoutRetryConfirmation') : t('confirmOrder')}
+          ctaIcon="check"
           busy={busy}
           onPress={onConfirm}
         />

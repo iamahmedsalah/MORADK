@@ -126,25 +126,24 @@ export function BasketRecommendations({
 
   return (
     <>
-      <Button
-        icon="compare"
-        light
-        label={t(expired || comparison.isError ? 'refreshStrategies' : 'compareStrategies')}
-        busy={comparison.isFetching}
-        disabled={disabled || pending !== undefined}
-        onPress={() => {
-          setProblem(undefined);
-          void comparison.refetch();
-        }}
-      />
+      {(!recommendation || comparison.isFetching) && (
+        <Button
+          icon="compare"
+          light
+          label={t(expired || comparison.isError ? 'refreshStrategies' : 'compareStrategies')}
+          busy={comparison.isFetching}
+          disabled={disabled || pending !== undefined}
+          onPress={() => {
+            setProblem(undefined);
+            void comparison.refetch();
+          }}
+        />
+      )}
       {problem !== undefined && <Problem error={problem} />}
       {comparison.isError && <Problem error={comparison.error} />}
       {expired && problem === undefined && <Copy muted>{t('expiredComparison')}</Copy>}
       {recommendation && (
         <>
-          {recommendation.snapshotExpiresAt && (
-            <Copy muted>{t('expires', { date: date(recommendation.snapshotExpiresAt) })}</Copy>
-          )}
           <ComparisonCards
             key={recommendation.recommendationId}
             results={recommendation.results}
@@ -153,6 +152,9 @@ export function BasketRecommendations({
             disabled={disabled || comparison.isFetching || pending !== undefined || !recommendation.recommendationId}
             onChoose={(strategy) => void run(strategy, (signal) => choose(strategy, signal))}
           />
+          {recommendation.snapshotExpiresAt && (
+            <Copy muted>{t('expires', { date: date(recommendation.snapshotExpiresAt) })}</Copy>
+          )}
         </>
       )}
     </>

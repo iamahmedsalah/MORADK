@@ -104,8 +104,8 @@ const layout = StyleSheet.create({
     gap: 8,
   },
   stepBtn: {
-    width: 38,
-    height: 38,
+    width: 48,
+    height: 48,
     borderRadius: 11,
     alignItems: 'center',
     justifyContent: 'center',

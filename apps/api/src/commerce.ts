@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, Injectable } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 
 import { Catalog } from './catalog.js';
@@ -7,6 +7,7 @@ import { fail } from './errors.js';
 import { audit, lockOrganization, type Actor } from './identity.js';
 import type { Address } from './organizations.js';
 import { priceLine, priceOrder, validatePacks, type DeliveryTerms } from './pricing.js';
+import { confirmGroup, holdStock, commitStock, restoreStock } from './stock.js';
 
 type CartRow = { supplierId: string | null; revision: number };
 type CartLine = {
@@ -235,6 +236,7 @@ export class Commerce {
           quoteMinutes,
         ],
       );
+      await holdStock(connection, buyer, quote.id, priced.snapshot.lines);
       return quote;
     });
   }
@@ -242,7 +244,7 @@ export class Commerce {
   async place(actor: Actor, key: string, quoteId: string) {
     const buyer = actor.organizationId;
     const fingerprint = sha256(quoteId);
-    return this.db.tx(async (connection) => {
+    const result = await this.db.tx(async (connection) => {
       await lockOrganization(connection, actor);
       const {
         rows: [seen],
@@ -270,37 +272,48 @@ export class Commerce {
         buyer,
       ]);
       if (used.rowCount) fail(409, 'QUOTE_ALREADY_USED');
-      if (quote.expiresAt.getTime() <= Date.now()) fail(409, 'QUOTE_EXPIRED');
-      const priced = await this.priceCart(connection, buyer, quote.snapshot.address.id);
-      if (quote.expiresAt.getTime() <= Date.now()) fail(409, 'QUOTE_EXPIRED');
-      if (quote.cartRevision !== priced.cartRevision || quote.fingerprint !== priced.fingerprint)
-        fail(409, 'QUOTE_CHANGED');
-      const {
-        rows: [order],
-      } = await connection.query<Order>(
-        `INSERT INTO orders
+      return confirmGroup(connection, quoteId, async () => {
+        if (quote.expiresAt.getTime() <= Date.now()) fail(409, 'QUOTE_EXPIRED');
+        const priced = await this.priceCart(connection, buyer, quote.snapshot.address.id);
+        if (quote.expiresAt.getTime() <= Date.now()) fail(409, 'QUOTE_EXPIRED');
+        if (quote.cartRevision !== priced.cartRevision || quote.fingerprint !== priced.fingerprint)
+          fail(409, 'QUOTE_CHANGED');
+        await commitStock(connection, quote.id, priced.snapshot.lines);
+        const {
+          rows: [order],
+        } = await connection.query<Order>(
+          `INSERT INTO orders
         (quote_id, buyer_id, supplier_id, total_minor, snapshot) VALUES ($1, $2, $3, $4, $5) RETURNING ${orderFields}`,
-        [quote.id, buyer, quote.snapshot.supplierId, quote.snapshot.totals.totalMinor, JSON.stringify(quote.snapshot)],
-      );
-      for (const line of quote.snapshot.lines) {
-        await connection.query('INSERT INTO order_lines VALUES ($1, $2, $3)', [
-          order.id,
-          line.offerId,
-          JSON.stringify(line),
-        ]);
-      }
-      await this.record(connection, actor, order, quote.snapshot.supplierId);
-      await connection.query(
-        `INSERT INTO idempotency_results
+          [
+            quote.id,
+            buyer,
+            quote.snapshot.supplierId,
+            quote.snapshot.totals.totalMinor,
+            JSON.stringify(quote.snapshot),
+          ],
+        );
+        for (const line of quote.snapshot.lines) {
+          await connection.query('INSERT INTO order_lines VALUES ($1, $2, $3)', [
+            order.id,
+            line.offerId,
+            JSON.stringify(line),
+          ]);
+        }
+        await this.record(connection, actor, order, quote.snapshot.supplierId);
+        await connection.query(
+          `INSERT INTO idempotency_results
         (buyer_id, actor_id, operation, key, fingerprint, response) VALUES ($1, $2, 'order.place', $3, $4, $5)`,
-        [buyer, actor.userId, key, fingerprint, JSON.stringify(order)],
-      );
-      await connection.query('DELETE FROM cart_lines WHERE buyer_id = $1', [buyer]);
-      await connection.query('UPDATE carts SET supplier_id = NULL, revision = revision + 1 WHERE buyer_id = $1', [
-        buyer,
-      ]);
-      return order;
+          [buyer, actor.userId, key, fingerprint, JSON.stringify(order)],
+        );
+        await connection.query('DELETE FROM cart_lines WHERE buyer_id = $1', [buyer]);
+        await connection.query('UPDATE carts SET supplier_id = NULL, revision = revision + 1 WHERE buyer_id = $1', [
+          buyer,
+        ]);
+        return order;
+      });
     });
+    if (result instanceof HttpException) throw result;
+    return result;
   }
 
   private async record(connection: PoolClient, actor: Actor, order: Order, recipient: string, reason?: string) {
@@ -348,9 +361,9 @@ export class Commerce {
       await lockOrganization(connection, actor);
       const {
         rows: [current],
-      } = await connection.query<{ state: OrderState; buyerId: string; supplierId: string }>(
+      } = await connection.query<{ state: OrderState; buyerId: string; supplierId: string; quoteId: string }>(
         `
-        SELECT state, buyer_id AS "buyerId", supplier_id AS "supplierId" FROM orders
+        SELECT state, quote_id AS "quoteId", buyer_id AS "buyerId", supplier_id AS "supplierId" FROM orders
         WHERE id = $1 AND ${this.owner(actor)} = $2 FOR UPDATE`,
         [id, actor.organizationId],
       );
@@ -368,6 +381,7 @@ export class Commerce {
         fulfillment_state = $3 WHERE id = $1 RETURNING ${orderFields}`,
         [id, to, fulfillment[to]],
       );
+      if (to === 'rejected' || to === 'cancelled') await restoreStock(connection, current.quoteId);
       await this.record(connection, actor, order, isSupplier ? current.buyerId : current.supplierId, reason);
       return order;
     });

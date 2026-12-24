@@ -28,7 +28,7 @@ export function comparisonGroups(results: ComparisonResult[]) {
   const unavailable = [];
   for (const result of results) {
     if (!result.available) {
-      if (result.strategy !== 'best_combination') unavailable.push(result);
+      unavailable.push(result);
       continue;
     }
     const lines = [...result.items]
@@ -48,4 +48,14 @@ export function comparisonGroups(results: ComparisonResult[]) {
       earlier: baseline?.available ? baseline.deliveryDays - choices[0].deliveryDays : 0,
     })),
   };
+}
+
+export function activeChoice(results: ComparisonResult[], requested?: ComparisonResult['strategy']) {
+  const available = results.filter((result): result is Choice => result.available);
+  return (
+    available.find((c) => c.strategy === requested) ??
+    available.find((c) => c.strategy === 'balanced') ??
+    available.find((c) => c.strategy === 'lowest_total_cost') ??
+    available[0]
+  );
 }

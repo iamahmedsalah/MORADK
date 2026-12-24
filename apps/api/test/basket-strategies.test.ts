@@ -70,6 +70,15 @@ void test('weighted ranking changes with explicit policy and leaves equal criter
     availabilityPromise: 'supplier_confirmation' as const,
     options: [option(10000, 3), option(12000, 1)],
   };
+  assert.deepEqual(
+    basketStrategies(basket, true).results.slice(0, 3),
+    basketStrategies(basket, false).results.slice(0, 3),
+  );
+  assert.deepEqual(basketStrategies({ ...basket, options: [] }, true).results[3], {
+    strategy: 'best_combination',
+    available: false,
+    unavailableReason: 'OPTIMIZATION_UNAVAILABLE',
+  });
   const rank = (costWeightBps: number) =>
     basketStrategies(basket, false, undefined, {
       version: 'test-v1',

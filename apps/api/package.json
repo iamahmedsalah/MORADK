@@ -6,7 +6,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/src/main.js",
-    "dev": "node --watch dist/src/main.js",
+    "dev": "node --watch --watch-path=dist/src dist/src/main.js",
     "dev:verify": "node ../../infra/dev-watch.mjs",
     "migrate": "node dist/src/manage.js migrate",
     "seed": "node dist/src/manage.js seed",

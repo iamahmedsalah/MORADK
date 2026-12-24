@@ -1,6 +1,7 @@
 from math import dist, hypot
 from typing import Annotated, Literal
 
+from allocation import allocate
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -40,6 +41,9 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 @app.exception_handler(RequestValidationError)
 async def invalid_request(_request: Request, _error: RequestValidationError):
     return JSONResponse(status_code=422, content={"code": "INVALID_RANKING_INPUT"})
+
+
+app.post("/v1/allocate")(allocate)
 
 
 @app.post("/v1/topsis", response_model=RankingResult)

@@ -6,7 +6,23 @@ import { useLocale } from './locale';
 import { MotionCard } from './motion';
 import { session } from './session';
 import { Glass, useTheme } from './theme';
-import { Button, Copy, Field, InfoBadge, PasswordField, Problem } from './ui';
+import { Button, Copy, Field, InfoBadge, PasswordField, Problem, TextAction } from './ui';
+
+function deriveSlug(business: string, email: string) {
+  const fromName = business
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 32);
+  if (fromName.length >= 2) return fromName;
+  const local = email
+    .split('@')[0]
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 24);
+  return local.length >= 2 ? `${local}-shop` : 'moradk-shop';
+}
 
 export function EmailRegistration({
   busy,
@@ -24,6 +40,8 @@ export function EmailRegistration({
   const [name, setName] = useState('');
   const [business, setBusiness] = useState('');
   const [slug, setSlug] = useState('');
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [password, setPassword] = useState('');
   const [sent, setSent] = useState(false);
   const [cooldown, setCooldown] = useState(false);
@@ -31,11 +49,12 @@ export function EmailRegistration({
   const requesting = useRef(false);
   const cleanEmail = email.trim().toLowerCase();
   const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail);
+  const resolvedSlug = (slugTouched ? slug : deriveSlug(business, cleanEmail)).trim();
   const validDetails =
     /^[A-Za-z0-9_-]{43}$/.test(code.trim()) &&
     !!name.trim() &&
     !!business.trim() &&
-    /^[a-z0-9-]{2,40}$/.test(slug.trim()) &&
+    /^[a-z0-9-]{2,40}$/.test(resolvedSlug) &&
     password.length >= 12;
 
   useEffect(() => {
@@ -113,17 +132,29 @@ export function EmailRegistration({
               value={business}
               onChangeText={setBusiness}
             />
-            <Field
-              label={t('slug')}
-              ltr
-              autoCapitalize="none"
-              autoCorrect={false}
-              editable={!busy}
-              maxLength={40}
-              value={slug}
-              onChangeText={setSlug}
+            <TextAction
+              icon={showAdvanced ? 'collapse' : 'expand'}
+              label={`${t('advancedSlugToggle')} (${resolvedSlug})`}
+              onPress={() => setShowAdvanced(!showAdvanced)}
             />
-            <Copy muted>{t('slugHint')}</Copy>
+            {showAdvanced && (
+              <>
+                <Field
+                  label={t('slug')}
+                  ltr
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  editable={!busy}
+                  maxLength={40}
+                  value={slugTouched ? slug : resolvedSlug}
+                  onChangeText={(value) => {
+                    setSlugTouched(true);
+                    setSlug(value);
+                  }}
+                />
+                <Copy muted>{t('slugHint')}</Copy>
+              </>
+            )}
             <PasswordField
               autoComplete="new-password"
               editable={!busy}
@@ -141,7 +172,7 @@ export function EmailRegistration({
                   code: code.trim(),
                   name: name.trim(),
                   business: business.trim(),
-                  slug: slug.trim(),
+                  slug: resolvedSlug,
                   password,
                 })
               }

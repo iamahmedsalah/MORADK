@@ -1,10 +1,11 @@
 import type { Order } from '@moradk/api-client';
-import { useRef, useState, type ReactNode } from 'react';
+import { BlurTargetView } from 'expo-blur';
+import { createContext, useContext, type ComponentRef, useRef, useState, type ReactNode } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon, type IconName } from './icons';
 import { useLocale } from './locale';
-import { MotionCard, MotionPop } from './motion';
+import { MotionCard, MotionPop, MotionScene, useReducedMotion } from './motion';
 import { Glass, useTheme } from './theme';
 import { Button, Copy, Problem, Skeleton } from './ui';
 import { BrandMark, EntryLanguage } from './welcome';
@@ -34,6 +35,7 @@ export function ScreenHeader({ title, subtitle, onBack }: { title: string; subti
   );
 }
 
+const DockInset = createContext(0);
 export function ScreenScroll({
   children,
   compact,
@@ -46,10 +48,11 @@ export function ScreenScroll({
   onRefresh?: () => void;
 }) {
   const { colors, styles } = useTheme();
+  const inset = useContext(DockInset);
   return (
     <ScrollView
       style={styles.scroll}
-      contentContainerStyle={[styles.content, compact && layout.compact]}
+      contentContainerStyle={[styles.content, compact && layout.compact, inset > 0 && { paddingBottom: inset + 26 }]}
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
       refreshControl={
@@ -96,33 +99,55 @@ export function AuthHeader({
 }
 
 export function TabBar<T extends IconName>({
+  children,
+  scene,
+  shortLabel,
   tabs,
   selected,
   label,
   onSelect,
 }: {
+  children: ReactNode;
+  scene?: string;
+  shortLabel: (tab: T) => string;
   tabs: readonly T[];
   selected: T;
   label: (tab: T) => string;
   onSelect: (tab: T) => void;
 }) {
   const { styles } = useTheme();
+  const { direction } = useLocale();
+  const target = useRef<ComponentRef<typeof BlurTargetView>>(null);
+  const reduced = useReducedMotion();
+  const [height, setHeight] = useState(80);
   return (
-    <Glass style={styles.tabBar} form>
-      <View style={styles.tabs} accessibilityRole="tablist">
-        {tabs.map((tab) => (
-          <Button
-            key={tab}
-            tab
-            light
-            icon={tab}
-            label={label(tab)}
-            selected={selected === tab}
-            onPress={() => onSelect(tab)}
-          />
-        ))}
+    <>
+      <BlurTargetView ref={target} style={{ flex: 1 }}>
+        <DockInset.Provider value={height}>
+          <MotionScene scene={scene ?? selected} direction={direction} reduced={reduced}>
+            {children}
+          </MotionScene>
+        </DockInset.Provider>
+      </BlurTargetView>
+      <View style={styles.tabBar} onLayout={(e) => setHeight(Math.ceil(e.nativeEvent.layout.height))}>
+        <Glass dockTarget={target} style={{ borderRadius: 28 }}>
+          <View style={styles.tabs} accessibilityRole="tablist">
+            {tabs.map((tab) => (
+              <Button
+                key={tab}
+                tab
+                light
+                icon={tab}
+                accessibilityLabel={label(tab)}
+                label={shortLabel(tab)}
+                selected={selected === tab}
+                onPress={() => onSelect(tab)}
+              />
+            ))}
+          </View>
+        </Glass>
       </View>
-    </Glass>
+    </>
   );
 }
 

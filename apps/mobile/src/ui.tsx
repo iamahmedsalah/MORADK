@@ -4,7 +4,7 @@ import { Animated, Pressable, Text, TextInput, View, type TextInputProps } from 
 import { BrandLoadingMark } from './brand-loading';
 import { AppIcon, type IconName } from './icons';
 import { useLocale, type Language } from './locale';
-import { useReducedMotion } from './motion';
+import { MotionShimmer, useReducedMotion } from './motion';
 import { useTheme } from './theme';
 
 export function Copy({
@@ -218,7 +218,7 @@ export function Button({
   }
 
   return (
-    <Animated.View style={[tab && { flex: 1, minWidth: 0 }, { transform: [{ scale }] }]}>
+    <Animated.View style={[tab && { flexGrow: 1, flexBasis: 0, minWidth: 0 }, { transform: [{ scale }] }]}>
       <Pressable
         ref={buttonRef}
         accessibilityRole={tab ? 'tab' : 'button'}
@@ -243,12 +243,13 @@ export function Button({
         ) : icon ? (
           <AppIcon
             name={icon}
-            size={tab || iconOnly ? 20 : 18}
+            size={tab ? 22 : iconOnly ? 20 : 18}
             color={tab ? (selected ? colors.primary : colors.muted) : light || selected ? colors.ink : colors.onPrimary}
           />
         ) : null}
         {!iconOnly && (
           <Text
+            maxFontSizeMultiplier={tab ? 1.35 : undefined}
             style={[
               styles.buttonText,
               ltr && { writingDirection: 'ltr' },
@@ -283,16 +284,28 @@ export function Loading({ label, centered = false }: { label?: string; centered?
   );
 }
 
-export function Skeleton() {
-  const { t } = useLocale();
+export function Skeleton({ count = 3 }: { count?: number }) {
+  const { t, direction } = useLocale();
   const { colors, styles } = useTheme();
   return (
-    <View accessible accessibilityRole="progressbar" accessibilityLabel={t('loading')} style={styles.card}>
-      {[65, 92, 46].map((width, index) => (
-        <View
-          key={width}
-          style={{ height: index === 0 ? 24 : 14, borderRadius: 8, width: `${width}%`, backgroundColor: colors.border }}
-        />
+    <View accessible accessibilityRole="progressbar" accessibilityLabel={t('loading')} style={{ gap: 10 }}>
+      {Array.from({ length: count }).map((_, cardIndex) => (
+        <MotionShimmer key={cardIndex}>
+          <View style={styles.card}>
+            <View style={{ direction, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ width: 56, height: 56, borderRadius: 14, backgroundColor: colors.blueLayer }} />
+              <View style={{ flex: 1, gap: 8 }}>
+                <View style={{ height: 14, borderRadius: 6, width: '74%', backgroundColor: colors.border }} />
+                <View style={{ height: 11, borderRadius: 6, width: '52%', backgroundColor: colors.border }} />
+                <View style={{ height: 10, borderRadius: 6, width: '36%', backgroundColor: colors.selected }} />
+              </View>
+            </View>
+            <View style={{ direction, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ height: 18, borderRadius: 6, width: 84, backgroundColor: colors.border }} />
+              <View style={{ height: 34, borderRadius: 12, width: 96, backgroundColor: colors.selected }} />
+            </View>
+          </View>
+        </MotionShimmer>
       ))}
     </View>
   );
@@ -367,6 +380,125 @@ export function LanguageSettings() {
           {t('languageFailed')}
         </Text>
       )}
+    </View>
+  );
+}
+
+export function ListRow({
+  icon,
+  label,
+  value,
+  danger = false,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  value?: string;
+  danger?: boolean;
+  onPress: () => void;
+}) {
+  const { direction } = useLocale();
+  const { colors, styles } = useTheme();
+  const tint = danger ? colors.error : colors.ink;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={value ? `${label} · ${value}` : label}
+      onPress={onPress}
+      style={({ pressed }) => [
+        {
+          direction,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          minHeight: 50,
+          paddingVertical: 10,
+          paddingHorizontal: 12,
+          gap: 10,
+        },
+        pressed && { backgroundColor: colors.background },
+      ]}
+    >
+      <View style={{ direction, flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 }}>
+        <View
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: 8,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: danger ? colors.errorSurface : colors.background,
+          }}
+        >
+          <AppIcon name={icon} size={17} color={tint} />
+        </View>
+        <Text numberOfLines={1} style={[styles.strong, { fontSize: 15, color: tint, flexShrink: 1 }]}>
+          {label}
+        </Text>
+      </View>
+      <View style={{ direction, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        {value ? (
+          <Text numberOfLines={1} style={[styles.text, styles.muted, { fontSize: 13 }]}>
+            {value}
+          </Text>
+        ) : null}
+        <AppIcon name="chevron" size={16} color={colors.muted} />
+      </View>
+    </Pressable>
+  );
+}
+
+export function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
+  const { styles } = useTheme();
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={[styles.strong, styles.muted, { fontSize: 13, paddingHorizontal: 4 }]}>{title}</Text>
+      <View style={[styles.card, { padding: 0, gap: 0, overflow: 'hidden' }]}>{children}</View>
+    </View>
+  );
+}
+
+export function StickyBar({
+  label,
+  value,
+  ctaLabel,
+  ctaIcon = 'check',
+  disabled = false,
+  busy = false,
+  onPress,
+}: {
+  label: string;
+  value: string;
+  ctaLabel: string;
+  ctaIcon?: IconName;
+  disabled?: boolean;
+  busy?: boolean;
+  onPress: () => void;
+}) {
+  const { direction } = useLocale();
+  const { colors, styles } = useTheme();
+  return (
+    <View
+      style={{
+        direction,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        backgroundColor: colors.solid,
+        borderTopWidth: 1,
+        borderTopColor: colors.border,
+      }}
+    >
+      <View style={{ flexShrink: 1 }}>
+        <Text style={[styles.text, styles.muted, { fontSize: 12 }]}>{label}</Text>
+        <Text style={[styles.sectionHeading, { color: colors.ink, fontSize: 18 }]}>{value}</Text>
+      </View>
+      <View style={{ flex: 1, maxWidth: 230 }}>
+        <Button icon={ctaIcon} label={ctaLabel} disabled={disabled} busy={busy} onPress={onPress} />
+      </View>
     </View>
   );
 }

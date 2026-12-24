@@ -34,7 +34,7 @@ An approved buyer can call `POST /api/v1/recommendations/strategies` using the e
 
 The API returns one entry each for `lowest_total_cost`, `fastest`, `balanced` and `best_combination`. `strategy` preselects the caller's view and has no effect on eligibility. With splitting off, Cheapest minimizes the EGP total payable including delivery. Fastest minimizes the supplier's configured delivery days and breaks ties by delivered cost and supplier ID. The available entries use the same price and eligibility rules as `/recommendations/basket`. `listedUnitPrice` is the listed price per sale pack. `lineTotal` and `totalProductCost` include applicable item tax, and `totalCost` includes delivery.
 
-An unavailable entry includes `unavailableReason` and no monetary amounts. Balanced uses an explicitly configured weighted policy. Best Combination requires a multi-supplier request and the Phase 8 solver. With splitting requested, single-supplier cost and delivery results are unavailable for the split objective. Checkout still revalidates through the existing quote flow. [Hybrid rollout](recommendation-phases.md)
+An unavailable entry includes `unavailableReason` and no monetary amounts. Balanced uses an explicitly configured weighted policy. Best Combination requires a multi-supplier request and the Phase 8 solver. Both flag values preserve eligible single-supplier results. With `allowMultipleSuppliers=true`, only the split option returns `OPTIMIZATION_UNAVAILABLE` until the solver is enabled. With `false`, it reports `MULTI_SUPPLIER_DISABLED`. A valid single-supplier result can therefore produce a saved recommendation in either mode. Checkout still revalidates through the existing quote flow. [Hybrid rollout](recommendation-phases.md)
 
 ### Read a saved result and record a selection
 
@@ -306,3 +306,11 @@ The quote shows `232500` minor units. Replaying the same order request and key r
 Collection endpoints document `limit` and `offset`. An absent limit defaults to 25. Use the returned `nextOffset` to load the next page. Object identifiers for another organization's addresses, quotes, offers under management, and orders return a scoped 404.
 
 Commercial errors return a JSON object with a stable `code`. Expired quotes and changed prices require a new quote and explicit buyer confirmation. Cart line quantity zero removes a line. Replacing a cart's supplier requires sending `replaceSupplier: true` after buyer confirmation.
+
+## Stock holds and allocation shadow
+
+Apply migration 011 to the intended development database with `pnpm build:api` then `pnpm migrate`. Use a fresh disposable database for integration tests. Restart the API and worker together. A rollback to code without stock enforcement requires pausing counted checkout and reconciling open holds first.
+
+Supplier offer create and replace accept optional integer `stockPacks` (0–1,000,000,000). Report on-hand sale packs including temporary holds and excluding already placed orders. Omission preserves the count. The supplier offer list returns null for legacy confirmation-only stock. Updating below active holds returns HTTP 409 `STOCK_BELOW_HELD`. A new successful quote replaces this buyer's earlier holds. Insufficient stock returns 409 `AVAILABILITY_STALE`. Refresh the quote after a business refusal. An idempotent retry of a completed checkout consumes no extra stock.
+
+For a local shadow run, start `pnpm ranking:dev` and set `RECOMMENDATION_ALLOCATION_PORT` to 4101 for the API before starting it. Use a buyer cart with counted eligible offers and set `allowMultipleSuppliers` to true. Python receives anonymous line and supplier indices, integer prices and terms. The API compares the returned indices with an exhaustive local result. The structured event `recommendations.allocation_shadow` reports outcome, fallback use, version and duration. Unset the port and restart the API to stop shadow comparisons. The checkout route still places a single supplier order.

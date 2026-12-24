@@ -32,7 +32,8 @@
         "RESEND_API_KEY",
         "VOICE_TRANSCRIPTION_PORT",
         "RECOMMENDATION_RANKING_POLICY",
-        "RECOMMENDATION_TOPSIS_PORT"
+        "RECOMMENDATION_TOPSIS_PORT",
+        "RECOMMENDATION_ALLOCATION_PORT"
       ]
     },
     "@moradk/worker#dev": {

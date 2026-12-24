@@ -194,4 +194,38 @@ export function MotionPulse({ active, children }: { active: boolean; children: R
   );
 }
 
+export function MotionShimmer({ children }: { children: ReactNode }) {
+  const reduced = useReducedMotion();
+  const [phase] = useState(() => new Animated.Value(0.65));
+
+  useEffect(() => {
+    if (reduced) {
+      phase.setValue(0.65);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(phase, {
+          toValue: 1,
+          duration: 720,
+          easing: Easing.inOut((value) => Easing.sin(value)),
+          useNativeDriver: true,
+          isInteraction: false,
+        }),
+        Animated.timing(phase, {
+          toValue: 0.42,
+          duration: 720,
+          easing: Easing.inOut((value) => Easing.sin(value)),
+          useNativeDriver: true,
+          isInteraction: false,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [phase, reduced]);
+
+  return <Animated.View style={{ opacity: phase }}>{children}</Animated.View>;
+}
+
 const styles = StyleSheet.create({ scene: { flex: 1 } });

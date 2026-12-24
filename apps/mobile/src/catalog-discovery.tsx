@@ -1,14 +1,36 @@
 import { expectData, type CatalogSearchProduct } from '@moradk/api-client';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  Image,
+  Keyboard,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 
-import { AppIcon } from './icons';
+import { AppIcon, type IconName } from './icons';
 import { isolate, useLocale } from './locale';
 import { Heading, Result } from './screens';
 import { session } from './session';
 import { useTheme } from './theme';
-import { Button, Copy, InfoBadge } from './ui';
+import { Copy } from './ui';
+
+export function categoryIcon(name: string, nameEn?: string | null): IconName {
+  const text = `${name} ${nameEn ?? ''}`.toLowerCase();
+  if (/زيت|سمن|oil|ghee|butter/.test(text)) return 'droplets';
+  if (/أرز|ارز|سكر|دقيق|مكرونة|بقول|rice|sugar|flour|pasta|grain/.test(text)) return 'wheat';
+  if (/ألبان|البان|جبن|حليب|لبن|dairy|milk|cheese/.test(text)) return 'milk';
+  if (/مشروب|عصير|مياه|شاي|قهوة|drink|beverage|juice|water|tea|coffee/.test(text)) return 'cupSoda';
+  if (/بسكويت|حلويات|شيكولاتة|شيبسي|snack|sweet|biscuit|candy/.test(text)) return 'cookie';
+  if (/منظف|صابون|نظافة|clean|detergent|soap/.test(text)) return 'sparkles';
+  return 'pack';
+}
 
 export const recommendationReasons = {
   featured: 'catalogFeatured',
@@ -117,15 +139,26 @@ export function CategoryChips({
         accessibilityRole="button"
         accessibilityState={{ selected: !selectedId }}
         onPress={() => onSelect(undefined)}
-        style={[
-          layout.chip,
-          {
-            backgroundColor: !selectedId ? colors.primary : colors.solid,
-            borderColor: !selectedId ? colors.primary : colors.border,
-          },
-        ]}
+        style={layout.catCircleWrap}
       >
-        <Text style={[styles.strong, { fontSize: 13, color: !selectedId ? colors.onPrimary : colors.ink }]}>
+        <View
+          style={[
+            layout.catCircle,
+            {
+              backgroundColor: !selectedId ? colors.primary : colors.solid,
+              borderColor: !selectedId ? colors.primary : colors.border,
+            },
+          ]}
+        >
+          <AppIcon name="grid" size={20} color={!selectedId ? colors.onPrimary : colors.primary} />
+        </View>
+        <Text
+          numberOfLines={1}
+          style={[
+            styles.strong,
+            { fontSize: 11, color: !selectedId ? colors.primary : colors.ink, textAlign: 'center' },
+          ]}
+        >
           {t('allCategories')}
         </Text>
       </Pressable>
@@ -137,15 +170,30 @@ export function CategoryChips({
             accessibilityRole="button"
             accessibilityState={{ selected: active }}
             onPress={() => onSelect(category.id)}
-            style={[
-              layout.chip,
-              {
-                backgroundColor: active ? colors.primary : colors.solid,
-                borderColor: active ? colors.primary : colors.border,
-              },
-            ]}
+            style={layout.catCircleWrap}
           >
-            <Text style={[styles.strong, { fontSize: 13, color: active ? colors.onPrimary : colors.ink }]}>
+            <View
+              style={[
+                layout.catCircle,
+                {
+                  backgroundColor: active ? colors.primary : colors.solid,
+                  borderColor: active ? colors.primary : colors.border,
+                },
+              ]}
+            >
+              <AppIcon
+                name={categoryIcon(category.name, category.nameEn)}
+                size={20}
+                color={active ? colors.onPrimary : colors.primary}
+              />
+            </View>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.strong,
+                { fontSize: 11, color: active ? colors.primary : colors.ink, textAlign: 'center' },
+              ]}
+            >
               {language === 'en' ? (category.nameEn ?? category.name) : category.name}
             </Text>
           </Pressable>
@@ -156,16 +204,23 @@ export function CategoryChips({
 }
 
 export function WholesaleBanner({ addressLabel }: { addressLabel?: string }) {
-  const { t } = useLocale();
+  const { t, direction } = useLocale();
   const { colors, styles } = useTheme();
   return (
-    <View style={[styles.feature, layout.banner, { backgroundColor: colors.selected }]}>
-      <Text style={[styles.sectionHeading, { color: colors.primary }]}>
-        {addressLabel
-          ? t('wholesaleBannerTitle', { address: isolate(addressLabel) })
-          : t('wholesaleBannerTitleDefault')}
-      </Text>
-      <Text style={[styles.text, { fontSize: 14, color: colors.ink }]}>{t('wholesaleBannerSubtitle')}</Text>
+    <View style={[styles.feature, layout.banner, { direction, backgroundColor: colors.selected }]}>
+      <View style={[layout.bannerIcon, { backgroundColor: colors.solid }]}>
+        <AppIcon name="percent" size={18} color={colors.primary} />
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+        <Text numberOfLines={1} style={[styles.strong, { fontSize: 15, color: colors.primary }]}>
+          {addressLabel
+            ? t('wholesaleBannerTitle', { address: isolate(addressLabel) })
+            : t('wholesaleBannerTitleDefault')}
+        </Text>
+        <Text numberOfLines={1} style={[styles.text, { fontSize: 12, color: colors.ink }]}>
+          {t('wholesaleBannerSubtitle')}
+        </Text>
+      </View>
     </View>
   );
 }
@@ -189,7 +244,7 @@ export function DepartmentTiles({
           style={({ pressed }) => [styles.card, styles.productTile, layout.deptTile, pressed && { opacity: 0.88 }]}
         >
           <View style={[layout.deptIcon, { backgroundColor: colors.blueLayer }]}>
-            <AppIcon name="catalog" size={22} color={colors.primary} />
+            <AppIcon name={categoryIcon(category.name, category.nameEn)} size={20} color={colors.primary} />
           </View>
           <Copy strong>{language === 'en' ? (category.nameEn ?? category.name) : category.name}</Copy>
         </Pressable>
@@ -259,58 +314,61 @@ export function CatalogTile({
 }) {
   const { t, language, direction, number, amount, unit } = useLocale();
   const { styles, colors } = useTheme();
+  const { fontScale, width } = useWindowDimensions();
   const offer = product.offer;
   const packUnit = offer ? unit(offer.saleUnit) : undefined;
+  const fullWidth = fontScale > 1.3 || width < 340;
 
   return (
     <Pressable
       accessibilityRole="button"
       onPress={select}
-      style={({ pressed }) => [styles.card, layout.productCard, pressed && { opacity: 0.94 }]}
+      style={({ pressed }) => [
+        styles.card,
+        styles.productTile,
+        layout.gridCard,
+        fullWidth && { flexBasis: '100%' },
+        pressed && { opacity: 0.92 },
+      ]}
     >
-      <View style={[layout.cardTop, { direction }]}>
+      <View style={[layout.gridPhoto, { backgroundColor: colors.background }]}>
         <ProductArtwork image={product.image} packLabel={packUnit} />
-        <View style={layout.cardInfo}>
-          <Copy strong>{language === 'en' ? (product.nameEn ?? product.name) : product.name}</Copy>
-          <View style={[styles.row, { gap: 5 }]}>
-            <AppIcon name="store" size={14} color={colors.muted} />
-            <Text numberOfLines={1} style={[styles.text, styles.muted, { fontSize: 13, flexShrink: 1 }]}>
-              {isolate(product.brand)} ·{' '}
-              {isolate(language === 'en' ? (product.categoryEn ?? product.category) : product.category)}
+        {reason && (
+          <View style={[layout.reasonTag, { backgroundColor: colors.goodSurface }]}>
+            <Text numberOfLines={1} style={[styles.strong, { fontSize: 10, color: colors.good }]}>
+              {t(recommendationReasons[reason])}
             </Text>
           </View>
-          <View style={styles.row}>
-            {reason && <InfoBadge icon="catalog" tone="good" label={t(recommendationReasons[reason])} />}
-            {offer && (
-              <View style={[layout.metaPill, { backgroundColor: colors.mintLayer }]}>
-                <Text style={[styles.strong, { fontSize: 11, color: colors.good }]}>
-                  {t('catalogPack', { count: number(offer.unitsPerPack) })} ·{' '}
-                  {t('minimumOrderPacks', { count: number(offer.minimumPacks) })}
-                </Text>
-              </View>
-            )}
-          </View>
-        </View>
+        )}
       </View>
 
-      <View style={styles.rule} />
+      <Text numberOfLines={2} style={[styles.strong, { fontSize: 14, color: colors.ink, lineHeight: 20 }]}>
+        {language === 'en' ? (product.nameEn ?? product.name) : product.name}
+      </Text>
 
-      <View style={[styles.spread, { direction, flexWrap: 'nowrap', gap: 10 }]}>
+      <Text numberOfLines={1} style={[styles.text, styles.muted, { fontSize: 11 }]}>
+        {isolate(product.brand)}
+        {offer ? ` · ${t('catalogPack', { count: number(offer.unitsPerPack) })}` : ''}
+      </Text>
+
+      <View style={[styles.spread, { direction, flexWrap: 'nowrap', marginTop: 'auto', paddingTop: 4 }]}>
         <View style={{ flexShrink: 1 }}>
           {offer ? (
             <>
-              <Text style={[styles.sectionHeading, { color: colors.ink, fontSize: 19 }]}>
+              <Text numberOfLines={1} style={[styles.strong, { fontSize: 15, color: colors.ink }]}>
                 {isolate(amount(offer.unitPriceMinor))}
               </Text>
-              <Text style={[styles.text, styles.muted, { fontSize: 12 }]}>
-                {t('perPack', { unit: unit(offer.saleUnit) })} · {t(offer.taxIncluded ? 'taxIncluded' : 'beforeTax')}
+              <Text numberOfLines={1} style={[styles.text, styles.muted, { fontSize: 10 }]}>
+                {t('perPack', { unit: unit(offer.saleUnit) })}
               </Text>
             </>
           ) : (
-            <Copy muted>{t('showOffers')}</Copy>
+            <Text style={[styles.text, styles.muted, { fontSize: 12 }]}>{t('showOffers')}</Text>
           )}
         </View>
-        <Button icon="plus" label={t('seeProduct')} onPress={select} />
+        <View style={[layout.quickAdd, { backgroundColor: colors.primary }]}>
+          <AppIcon name="plus" size={16} color={colors.onPrimary} />
+        </View>
       </View>
     </Pressable>
   );
@@ -326,6 +384,7 @@ export function ProductCollections({
   onProduct: (item: CatalogSearchProduct) => void;
 }) {
   const { t } = useLocale();
+  const { styles } = useTheme();
   const result = useQuery({
     queryKey: ['catalog-recommendations', addressId, productId],
     staleTime: 30000,
@@ -342,7 +401,7 @@ export function ProductCollections({
     <>
       <Heading section title={t(productId ? 'productIdeas' : 'popularInArea')} />
       <Result result={result} cached={!!result.data}>
-        <View style={layout.cardStack}>
+        <View style={styles.productGrid}>
           {result.data?.items.map((product) => (
             <CatalogTile key={product.id} product={product} reason={product.reason} select={() => onProduct(product)} />
           ))}
@@ -385,70 +444,121 @@ const layout = StyleSheet.create({
   },
   chipRow: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingVertical: 4,
+  },
+  catCircleWrap: {
+    width: 68,
     alignItems: 'center',
-    gap: 8,
+    gap: 5,
+  },
+  catCircle: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  gridCard: {
+    padding: 10,
+    gap: 6,
+  },
+  gridPhoto: {
+    height: 92,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  reasonTag: {
+    position: 'absolute',
+    top: 6,
+    start: 6,
     paddingVertical: 2,
+    paddingHorizontal: 6,
+    borderRadius: 6,
+  },
+  quickAdd: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   chip: {
-    paddingVertical: 7,
-    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 6,
+    paddingHorizontal: 11,
     borderRadius: 999,
     borderWidth: 1,
-    minHeight: 38,
+    minHeight: 36,
     justifyContent: 'center',
   },
   banner: {
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    gap: 4,
-    borderRadius: 22,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    gap: 10,
+    borderRadius: 18,
+  },
+  bannerIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   deptTile: {
-    padding: 14,
-    gap: 8,
+    padding: 12,
+    gap: 6,
     alignItems: 'flex-start',
   },
   deptIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
+    width: 40,
+    height: 40,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   largeArt: {
-    height: 132,
-    gap: 8,
-    borderRadius: 18,
+    height: 124,
+    gap: 6,
+    borderRadius: 16,
   },
   thumb: {
-    width: 68,
-    height: 68,
-    borderRadius: 16,
+    width: 56,
+    height: 56,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
     paddingHorizontal: 4,
   },
   productCard: {
-    padding: 14,
-    gap: 10,
+    padding: 12,
+    gap: 8,
   },
   cardTop: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: 10,
   },
   cardInfo: {
     flex: 1,
     minWidth: 0,
-    gap: 4,
+    gap: 3,
   },
   metaPill: {
-    paddingVertical: 3,
-    paddingHorizontal: 8,
+    paddingVertical: 2,
+    paddingHorizontal: 7,
     borderRadius: 999,
   },
   cardStack: {
-    gap: 12,
+    gap: 10,
   },
 });

@@ -23,7 +23,13 @@ export type Offer = PriceOffer & {
   availabilityExpiresAt: Date;
   validUntil: Date | null;
 };
-export type OfferUpdate = { available: boolean; tiers: Tier[]; minimumPacks: number; incrementPacks: number };
+export type OfferUpdate = {
+  stockPacks?: number;
+  available: boolean;
+  tiers: Tier[];
+  minimumPacks: number;
+  incrementPacks: number;
+};
 export type OfferInput = OfferUpdate & {
   variantId: string;
   saleUnit: string;
@@ -32,7 +38,7 @@ export type OfferInput = OfferUpdate & {
   taxIncluded: boolean;
   supplierSku?: string | null;
 };
-type ManagedOffer = Offer & { active: boolean; supplierSku: string | null };
+type ManagedOffer = Offer & { stockPacks: number | null; active: boolean; supplierSku: string | null };
 type VariantInput = { name: string; baseUnit: string; baseSize: string; gtin?: string | null };
 type Variant = Omit<VariantInput, 'gtin'> & { id: string; gtin: string | null };
 type ManagedVariant = Variant & { mergedIntoId: string | null };
@@ -47,7 +53,8 @@ export type ProductInput = {
 };
 type Reader = Pick<Db, 'query'>;
 type ComparisonRow = ({ id: null } | (Offer & DeliveryTerms)) & { generatedAt: Date };
-type BasketOffer = Offer & DeliveryTerms & { requestedOfferId: string; requestedPacks: number };
+type BasketOffer = Offer &
+  DeliveryTerms & { remainingPacks: string | null; requestedOfferId: string; requestedPacks: number };
 type BasketRow = ({ id: null } | BasketOffer) & {
   cartRevision: number;
   lineCount: number;
@@ -81,7 +88,7 @@ const offerSelect = (includeActive = false) => `
     a.observed_at AS "availabilityObservedAt", a.expires_at AS "availabilityExpiresAt",
     COALESCE((SELECT jsonb_agg(jsonb_build_object('fromPacks', t.from_packs, 'unitPriceMinor', t.unit_price_minor)
       ORDER BY t.from_packs) FROM offer_price_tiers t WHERE t.offer_id = f.id), '[]'::jsonb) AS tiers
-    ${includeActive ? ', f.active, f.supplier_sku AS "supplierSku"' : ''}
+    ${includeActive ? ', f.active, f.supplier_sku AS "supplierSku", a.stock_packs::float8 AS "stockPacks"' : ''}
   FROM supplier_offers f JOIN organizations o ON o.id = f.supplier_id
   JOIN availability_records a ON a.offer_id = f.id
   JOIN product_variants v ON v.id = f.variant_id JOIN canonical_products p ON p.id = v.product_id`;
@@ -165,7 +172,13 @@ function orderedTiers({ tiers: input, minimumPacks, incrementPacks }: OfferUpdat
   return tiers;
 }
 
-async function writeOfferTerms(connection: PoolClient, id: string, tiers: Tier[], available: boolean) {
+async function writeOfferTerms(
+  connection: PoolClient,
+  id: string,
+  tiers: Tier[],
+  available: boolean,
+  stockPacks?: number,
+) {
   await connection.query('DELETE FROM offer_price_tiers WHERE offer_id = $1', [id]);
   for (const tier of tiers) {
     await connection.query('INSERT INTO offer_price_tiers VALUES ($1,$2,$3)', [
@@ -180,6 +193,15 @@ async function writeOfferTerms(connection: PoolClient, id: string, tiers: Tier[]
     SET available = EXCLUDED.available, observed_at = EXCLUDED.observed_at, expires_at = EXCLUDED.expires_at`,
     [id, available],
   );
+  if (stockPacks !== undefined) {
+    const result = await connection.query(
+      `UPDATE availability_records SET stock_packs=$2 WHERE offer_id=$1
+      AND $2 >= (SELECT COALESCE(sum(h.packs),0) FROM stock_holds h JOIN checkout_quotes q ON q.id=h.quote_id
+      WHERE h.offer_id=$1 AND h.state='held' AND q.expires_at>statement_timestamp())`,
+      [id, stockPacks],
+    );
+    if (!result.rowCount) fail(409, 'STOCK_BELOW_HELD');
+  }
 }
 
 @Injectable()
@@ -569,7 +591,7 @@ export class Catalog {
     return { addressId, cartRevision, generatedAt, availabilityPromise, options: options.slice(0, 10) };
   }
 
-  async eligibleBasketOptions(buyerId: string, addressId: string) {
+  async basketCandidates(buyerId: string, addressId: string) {
     const { rows } = await this.db.query<BasketRow>(
       `WITH wanted AS (
         SELECT l.offer_id, l.packs, f.variant_id, f.sale_unit, f.units_per_pack
@@ -581,7 +603,9 @@ export class Catalog {
         COALESCE((SELECT revision FROM carts WHERE buyer_id = $2), 0) AS "cartRevision"
       FROM addresses d
       LEFT JOIN LATERAL (
-        SELECT offer.*, w.offer_id AS "requestedOfferId", w.packs AS "requestedPacks",
+        SELECT offer.*, a.stock_packs - COALESCE((SELECT sum(h.packs) FROM stock_holds h
+         JOIN checkout_quotes q ON q.id=h.quote_id WHERE h.offer_id=offer.id AND h.state='held'
+         AND q.buyer_id<>$2 AND q.expires_at>statement_timestamp()),0) AS "remainingPacks", w.offer_id AS "requestedOfferId", w.packs AS "requestedPacks",
           st.minimum_subtotal_minor AS "minimumSubtotalMinor", c.shipping_minor AS "shippingMinor",
           c.free_shipping_from_minor AS "freeShippingFromMinor", c.delivery_days AS "deliveryDays"
         FROM wanted w
@@ -590,6 +614,7 @@ export class Catalog {
           WHERE f.variant_id = w.variant_id AND f.sale_unit = w.sale_unit
             AND f.units_per_pack = w.units_per_pack AND o.kind = 'supplier' AND ${sellable}
         ) offer ON offer.available
+        JOIN availability_records a ON a.offer_id=offer.id
         JOIN supplier_terms st ON st.supplier_id = offer."supplierId"
         JOIN coverage c ON c.supplier_id = st.supplier_id AND c.zone_code = d.zone_code
       ) candidate ON true
@@ -602,39 +627,74 @@ export class Catalog {
     const { cartRevision, lineCount, generatedAt, zoneCode } = snapshot;
     if (!lineCount) fail(409, 'CART_EMPTY');
 
-    const suppliers = new Map<string, BasketOffer[]>();
-    for (const offer of rows) {
-      if (offer.id === null) continue;
-      const offers = suppliers.get(offer.supplierId);
-      if (offers) offers.push(offer);
-      else suppliers.set(offer.supplierId, [offer]);
+    const candidates = rows.flatMap((offer) => {
+      if (offer.id === null || (offer.remainingPacks !== null && Number(offer.remainingPacks) < offer.requestedPacks))
+        return [];
+      try {
+        const {
+          productId,
+          productName,
+          variantId,
+          variantName,
+          baseUnit,
+          baseSize,
+          saleUnit,
+          minimumSubtotalMinor,
+          shippingMinor,
+          freeShippingFromMinor,
+          deliveryDays,
+        } = offer;
+        return [
+          {
+            requestedOfferId: offer.requestedOfferId,
+            counted: offer.remainingPacks !== null,
+            supplierId: offer.supplierId,
+            supplierName: offer.supplierName,
+            expiresAt: new Date(offerExpiry(offer)),
+            terms: { minimumSubtotalMinor, shippingMinor, freeShippingFromMinor, deliveryDays },
+            line: {
+              ...priceLine(offer, offer.requestedPacks),
+              productId,
+              productName,
+              variantId,
+              variantName,
+              baseUnit,
+              baseSize,
+              saleUnit,
+            },
+          },
+        ];
+      } catch (error) {
+        if (ineligiblePrice(error)) return [];
+        throw error;
+      }
+    });
+    return { addressId, cartRevision, generatedAt, zoneCode, lineCount, candidates };
+  }
+
+  async eligibleBasketOptions(buyerId: string, addressId: string) {
+    const inputs = await this.basketCandidates(buyerId, addressId);
+    const { cartRevision, generatedAt, zoneCode, lineCount, candidates } = inputs;
+    const suppliers = new Map<string, typeof candidates>();
+    for (const candidate of candidates) {
+      const group = suppliers.get(candidate.supplierId);
+      if (group) group.push(candidate);
+      else suppliers.set(candidate.supplierId, [candidate]);
     }
     const options = [...suppliers.values()].flatMap((offers) => {
       if (offers.length !== lineCount || new Set(offers.map((offer) => offer.requestedOfferId)).size !== lineCount)
         return [];
-      const { supplierId, supplierName, deliveryDays } = offers[0];
+      const { supplierId, supplierName, terms } = offers[0];
+      const lines = offers.map((o) => o.line);
       try {
-        const lines = offers.map((offer) => {
-          const { productId, productName, variantId, variantName, baseUnit, baseSize, saleUnit } = offer;
-          return {
-            ...priceLine(offer, offer.requestedPacks),
-            productId,
-            productName,
-            variantId,
-            variantName,
-            baseUnit,
-            baseSize,
-            saleUnit,
-          };
-        });
         return [
           {
             supplierId,
             supplierName,
-            deliveryDays,
+            deliveryDays: terms.deliveryDays,
             lines,
-            totals: priceOrder(lines, offers[0]),
-            expiresAt: new Date(offers.reduce((earliest, offer) => Math.min(earliest, offerExpiry(offer)), Infinity)),
+            totals: priceOrder(lines, terms),
+            expiresAt: new Date(offers.reduce((earliest, o) => Math.min(earliest, o.expiresAt.getTime()), Infinity)),
           },
         ];
       } catch (error) {
@@ -653,6 +713,7 @@ export class Catalog {
       cartRevision,
       generatedAt,
       zoneCode,
+      inputs,
       availabilityPromise: 'supplier_confirmation' as const,
       options,
     };
@@ -682,7 +743,7 @@ export class Catalog {
       `SELECT f.id FROM supplier_offers f
       JOIN product_variants v ON v.id = f.variant_id JOIN canonical_products p ON p.id = v.product_id
       JOIN availability_records a ON a.offer_id = f.id
-      WHERE f.id = ANY($1::uuid[]) AND f.supplier_id = $2 ORDER BY f.id FOR SHARE OF f, v, p, a`,
+      WHERE f.id = ANY($1::uuid[]) AND f.supplier_id = $2 ORDER BY f.id FOR SHARE OF f, v, p FOR UPDATE OF a`,
       [ids, supplierId],
     );
     const { rows } = await connection.query<Offer>(
@@ -704,7 +765,7 @@ export class Catalog {
         [id, actor.organizationId, update.minimumPacks, update.incrementPacks],
       );
       if (!rowCount) fail(404, 'OFFER_NOT_FOUND');
-      await writeOfferTerms(connection, id, tiers, update.available);
+      await writeOfferTerms(connection, id, tiers, update.available, update.stockPacks);
       await audit(connection, actor, 'offer.updated', id, update);
       const {
         rows: [offer],
@@ -755,7 +816,7 @@ export class Catalog {
         ],
       );
       if (!created) fail(409, 'OFFER_ALREADY_EXISTS');
-      await writeOfferTerms(connection, created.id, tiers, input.available);
+      await writeOfferTerms(connection, created.id, tiers, input.available, input.stockPacks);
       await audit(connection, actor, 'offer.created', created.id, input);
       return this.managedOffer(connection, supplier, created.id);
     });

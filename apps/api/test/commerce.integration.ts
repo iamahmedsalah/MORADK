@@ -11,8 +11,10 @@ import { LoginTicket, OAuth2Client } from 'google-auth-library';
 
 import { AccountActions } from '../src/account-actions.js';
 import { AccountMail } from '../src/account-mail.js';
+import { evaluateAllocation } from '../src/allocation.js';
 import { createApp } from '../src/app.js';
 import { BuyerRegistration } from '../src/buyer-registration.js';
+import { Catalog } from '../src/catalog.js';
 import { errorSchema, routes, type Route } from '../src/contract.js';
 import { Db, migrate, sha256 } from '../src/db.js';
 import { apiPrefix } from '../src/openapi.js';
@@ -20,6 +22,7 @@ import { Outbox } from '../src/outbox.js';
 import { recommendationReadiness } from '../src/recommendation-readiness.js';
 import { pruneRecommendationSnapshots } from '../src/recommendations.js';
 import { localPassword, seed, seedIds as ids } from '../src/seed.js';
+import { releaseExpiredStock, confirmGroup, holdStock, commitStock, restoreStock } from '../src/stock.js';
 
 const config = process.env.TEST_DATABASE_URL;
 if (!config || !/^\/moradk_test(?:_\w+)?$/.test(new URL(config).pathname)) {
@@ -58,6 +61,7 @@ const expectedMigrations = [
   '008_recommendation_snapshots.sql',
   '009_catalog_discovery.sql',
   '010_operations_diagnostics.sql',
+  '011_stock_holds.sql',
 ];
 
 before(async () => {
@@ -773,6 +777,49 @@ void test('basket comparison ranks complete exact-pack baskets and matches check
     assert.equal((await line(buyer, ids.riceBag, 1)).status, 200);
     const before = routes.cart.response.parse((await request('/cart', { tokens: buyer })).data);
     const oil = await alternative(ids.oilCarton, 100000);
+    const inputs = await app.get(Catalog).basketCandidates(ids.buyer, ids.address);
+    assert.equal(inputs.lineCount, 2);
+    assert.deepEqual(
+      inputs.candidates.filter((c) => c.supplierId === ids.otherSupplier).map((c) => [c.line.offerId, c.line.packs]),
+      [[oil, 2]],
+    );
+    const proposal = [
+      { requestedOfferId: ids.oilCarton, offerId: oil },
+      { requestedOfferId: ids.riceBag, offerId: ids.riceBag },
+    ];
+    const testInput = {
+      ...inputs,
+      candidates: inputs.candidates.map((c) => ({
+        ...c,
+        counted: true,
+        terms: { ...c.terms, minimumSubtotalMinor: 0, shippingMinor: 3000, freeShippingFromMinor: null },
+      })),
+    };
+    assert.equal(evaluateAllocation(inputs, proposal, inputs.generatedAt), null);
+    const splitQuote = evaluateAllocation(testInput, proposal, inputs.generatedAt);
+    assert.ok(splitQuote);
+    assert.equal(splitQuote.shipments.length, 2);
+    assert.equal(
+      splitQuote.totalMinor,
+      6000 + splitQuote.shipments.reduce((sum, shipment) => sum + shipment.lines[0].totalMinor, 0),
+    );
+    assert.equal(evaluateAllocation(testInput, [proposal[0], proposal[0]], inputs.generatedAt), null);
+    assert.equal(evaluateAllocation(testInput, proposal.slice(1), inputs.generatedAt), null);
+    assert.equal(evaluateAllocation(testInput, proposal, new Date('2100-01-01')), null);
+    assert.equal(
+      evaluateAllocation(
+        {
+          ...testInput,
+          candidates: testInput.candidates.map((c) => ({
+            ...c,
+            terms: { ...c.terms, minimumSubtotalMinor: 99999999 },
+          })),
+        },
+        proposal,
+        inputs.generatedAt,
+      ),
+      null,
+    );
     const partial = routes.compareBasket.response.parse((await basket()).data);
     assert.deepEqual(
       partial.options.map(({ supplierId }) => supplierId),
@@ -807,6 +854,40 @@ void test('basket comparison ranks complete exact-pack baskets and matches check
       ],
     );
     const quoted = routes.quote.response.parse((await quote(buyer)).data);
+    // Isolate a two-supplier confirmation group without placing a split order.
+    await db.tx(async (c) => {
+      await c.query('SAVEPOINT fixture');
+      await c.query('UPDATE availability_records SET stock_packs=3 WHERE offer_id=ANY($1::uuid[])', [
+        [oil, ids.riceBag],
+      ]);
+      const lines = [
+        { offerId: oil, packs: 2 },
+        { offerId: ids.riceBag, packs: 1 },
+      ];
+      await holdStock(c, ids.buyer, quoted.id, lines);
+      await c.query('UPDATE availability_records SET available=false WHERE offer_id=$1', [ids.riceBag]);
+      const refused = await confirmGroup(c, quoted.id, () => commitStock(c, quoted.id, lines));
+      assert.ok(refused instanceof Error);
+      assert.equal(
+        (await c.query("SELECT 1 FROM stock_holds WHERE quote_id=$1 AND state='held'", [quoted.id])).rowCount,
+        0,
+      );
+      await c.query('UPDATE availability_records SET available=true WHERE offer_id=$1', [ids.riceBag]);
+      await c.query('DELETE FROM stock_holds WHERE quote_id=$1', [quoted.id]);
+      await holdStock(c, ids.buyer, quoted.id, lines);
+      await commitStock(c, quoted.id, lines);
+      await restoreStock(c, quoted.id);
+      await restoreStock(c, quoted.id);
+      assert.equal(
+        (
+          await c.query('SELECT 1 FROM availability_records WHERE offer_id=ANY($1::uuid[]) AND stock_packs=3', [
+            [oil, ids.riceBag],
+          ])
+        ).rowCount,
+        2,
+      );
+      await c.query('ROLLBACK TO fixture');
+    });
     assert.deepEqual(quoted.snapshot.totals, comparison.options[1].totals);
     assert.deepEqual((await request('/cart', { tokens: buyer })).data, before);
 
@@ -844,13 +925,20 @@ void test('basket comparison ranks complete exact-pack baskets and matches check
       unavailableReason: 'MULTI_SUPPLIER_DISABLED',
     });
     const multiple = routes.basketStrategies.response.parse((await strategies(ids.address, true)).data);
-    assert.equal(multiple.snapshotExpiresAt, null);
-    assert.ok(multiple.results.every((choice) => !choice.available));
-    assert.deepEqual(
-      multiple.results.map((choice) => (choice.available ? null : choice.unavailableReason)),
-      ['OPTIMIZATION_UNAVAILABLE', 'OPTIMIZATION_UNAVAILABLE', 'RANKING_NOT_CONFIGURED', 'OPTIMIZATION_UNAVAILABLE'],
-    );
-    assert.equal(multiple.recommendationId, null);
+    assert.ok(multiple.recommendationId);
+    assert.equal(multiple.snapshotExpiresAt, choices.snapshotExpiresAt);
+    assert.deepEqual(multiple.results[0], cheapest);
+    assert.deepEqual(multiple.results[2], balanced);
+    // This supplier has no earlier deadline, so each query starts its own ten-minute window.
+    assert.deepEqual(multiple.results[1], {
+      ...fastest,
+      snapshotExpiresAt: new Date(Date.parse(multiple.generatedAt) + 600_000).toISOString(),
+    });
+    assert.deepEqual(multiple.results[3], {
+      strategy: 'best_combination',
+      available: false,
+      unavailableReason: 'OPTIMIZATION_UNAVAILABLE',
+    });
     assert.ok(choices.recommendationId);
     const snapshotPath = `/recommendations/${choices.recommendationId}`;
     const feedback = (path: string, strategy: 'lowest_total_cost' | 'fastest' | 'balanced', tokens: Tokens = buyer) =>
@@ -1133,6 +1221,54 @@ void test('dual-supplier catalog, address isolation, cart replacement and checko
   assert.equal((await quote(buyer)).data.code, 'CART_EMPTY');
 });
 
+async function verifyCompetingHolds(a: Tokens, b: Tokens, supplier: Tokens) {
+  for (const buyer of [a, b]) assert.equal((await line(buyer, ids.oilCarton, 2, true)).status, 200);
+  const report = (stockPacks: number) =>
+    request('/supplier/offers/' + ids.oilCarton, {
+      method: 'PUT',
+      tokens: supplier,
+      body: {
+        minimumPacks: 2,
+        incrementPacks: 1,
+        available: true,
+        stockPacks,
+        tiers: [
+          { fromPacks: 2, unitPriceMinor: 117000 },
+          { fromPacks: 5, unitPriceMinor: 110000 },
+        ],
+      },
+    });
+  assert.equal((await report(2)).status, 200);
+  try {
+    const results = await Promise.all([quote(a), quote(b, ids.otherAddress)]);
+    assert.deepEqual(
+      results.map((r) => r.status).sort((a, b) => a - b),
+      [201, 409],
+    );
+    const winner = results.find((r) => r.status === 201)!;
+    const active = await db.query(
+      "SELECT 1 FROM stock_holds h JOIN checkout_quotes q ON q.id=h.quote_id WHERE h.quote_id=$1 AND h.state='held' AND h.packs=2 AND q.expires_at-q.created_at BETWEEN interval '599 seconds' AND interval '605 seconds'",
+      [winner.data.id],
+    );
+    assert.equal(active.rowCount, 1);
+    const offers = routes.supplierOffers.response.parse((await request('/supplier/offers', { tokens: supplier })).data);
+    assert.equal(offers.items.find((o) => o.id === ids.oilCarton)?.stockPacks, 2);
+    assert.equal((await report(1)).data.code, 'STOCK_BELOW_HELD');
+    await db.query("UPDATE checkout_quotes SET expires_at=now()-interval '1 second' WHERE id=$1", [winner.data.id]);
+    const retry = results[0].status === 409 ? await quote(a) : await quote(b, ids.otherAddress);
+    assert.equal(retry.status, 201);
+    await releaseExpiredStock(db);
+    assert.equal(
+      (await db.query("SELECT 1 FROM stock_holds WHERE quote_id=$1 AND state='released'", [winner.data.id])).rowCount,
+      1,
+    );
+  } finally {
+    await db.query('DELETE FROM stock_holds WHERE offer_id=$1', [ids.oilCarton]);
+    await db.query('UPDATE availability_records SET stock_packs=NULL WHERE offer_id=$1', [ids.oilCarton]);
+    await db.query('DELETE FROM cart_lines WHERE buyer_id=ANY($1::uuid[])', [[ids.buyer, ids.otherBuyer]]);
+  }
+}
+
 void test('stale offers and expired or repriced quotes require a new checkout', async () => {
   const buyer = await login('buyer', 'dokki-market');
   const supplier = await login('supplier', 'nile-wholesale');
@@ -1178,6 +1314,7 @@ void test('atomic COD order, key replay, cross-organization authorization and su
   const otherBuyer = await login('buyer2', 'giza-market');
   const supplier = await login('supplier', 'nile-wholesale');
   const otherSupplier = await login('supplier2', 'delta-wholesale');
+  await verifyCompetingHolds(buyer, otherBuyer, supplier);
   assert.equal((await line(buyer, ids.oilCarton, 5)).status, 200);
   const priced = await quote(buyer);
   assert.equal(priced.status, 201);
@@ -1426,10 +1563,16 @@ void test('worker recovers expired leases and dead jobs with one local effect pe
 void test('buyer cancellation records one status event and notification under concurrent requests', async () => {
   const buyer = await login('buyer2', 'giza-market');
   assert.equal((await line(buyer, ids.oilCarton, 3, true)).status, 200);
+  await db.query('UPDATE availability_records SET stock_packs=3 WHERE offer_id=$1', [ids.oilCarton]);
   const priced = await quote(buyer, ids.otherAddress);
   assert.equal(priced.status, 201);
   const placed = await place(buyer, priced.data.id, 'cancel-fixture-order');
   assert.equal(placed.status, 201);
+  assert.equal(
+    (await db.query('SELECT 1 FROM availability_records WHERE offer_id=$1 AND stock_packs=0', [ids.oilCarton]))
+      .rowCount,
+    1,
+  );
   const path = '/orders/' + placed.data.id;
   const cancel = () =>
     request(path + '/cancel', { method: 'POST', tokens: buyer, body: { reason: 'Delivery rescheduled' } });
@@ -1438,6 +1581,12 @@ void test('buyer cancellation records one status event and notification under co
   const cancelled = responses.find(({ status }) => status === 200);
   assert.ok(cancelled);
   assert.equal(cancelled.data.state, 'cancelled');
+  assert.equal(
+    (await db.query('SELECT 1 FROM availability_records WHERE offer_id=$1 AND stock_packs=3', [ids.oilCarton]))
+      .rowCount,
+    1,
+  );
+  await db.query('UPDATE availability_records SET stock_packs=NULL WHERE offer_id=$1', [ids.oilCarton]);
   assert.equal(cancelled.data.paymentState, 'unpaid');
   assert.deepEqual(cancelled.data.snapshot, placed.data.snapshot);
   const conflict = responses.find(({ status }) => status === 409);

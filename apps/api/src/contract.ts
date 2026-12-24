@@ -119,8 +119,9 @@ const supplierSku = z
   .trim()
   .regex(/^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$/)
   .nullable();
-const managedOffer = offer.extend({ ...activeStatus.shape, supplierSku });
+const managedOffer = offer.extend({ ...activeStatus.shape, supplierSku, stockPacks: minor.nullable() });
 const offerInput = object({
+  stockPacks: integer(0, 1000000000).optional(),
   ...offerFields,
   variantId: uuid,
   saleUnit: text(16),
@@ -747,7 +748,7 @@ export const routes = {
   basketStrategies: {
     method: 'post',
     path: '/recommendations/strategies',
-    title: 'Rank the current exact-pack cart and save eligible single-supplier recommendations',
+    title: 'Rank full-cart suppliers independently of optional split optimization',
     access: buyer,
     body: object({ addressId: uuid, allowMultipleSuppliers: z.boolean(), strategy: recommendationStrategy.optional() }),
     response: basketRecommendation,
@@ -921,10 +922,10 @@ export const routes = {
   offerUpdate: {
     method: 'put',
     path: '/supplier/offers/{id}',
-    title: 'Replace quantity terms and report supplier-confirmed availability',
+    title: 'Replace quantity terms and optionally set on-hand packs including active holds',
     access: supplier,
     params: id,
-    body: object(offerFields),
+    body: object({ ...offerFields, stockPacks: integer(0, 1000000000).optional() }),
     response: offer,
     example: { available: true, minimumPacks: 2, incrementPacks: 1, tiers: [{ fromPacks: 2, unitPriceMinor: 9800 }] },
   },

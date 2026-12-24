@@ -630,7 +630,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Rank the current exact-pack cart and save eligible single-supplier recommendations */
+        /** Rank full-cart suppliers independently of optional split optimization */
         post: operations["basketStrategies"];
         delete?: never;
         options?: never;
@@ -921,7 +921,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Replace quantity terms and report supplier-confirmed availability */
+        /** Replace quantity terms and optionally set on-hand packs including active holds */
         put: operations["offerUpdate"];
         post?: never;
         delete?: never;
@@ -4402,6 +4402,7 @@ export interface operations {
                             version: number;
                             active: boolean;
                             supplierSku: string | null;
+                            stockPacks: number | null;
                         }[];
                         nextOffset: number | null;
                     };
@@ -4428,6 +4429,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    stockPacks?: number;
                     minimumPacks: number;
                     incrementPacks: number;
                     available: boolean;
@@ -4485,6 +4487,7 @@ export interface operations {
                         version: number;
                         active: boolean;
                         supplierSku: string | null;
+                        stockPacks: number | null;
                     };
                 };
             };
@@ -4688,6 +4691,7 @@ export interface operations {
                         version: number;
                         active: boolean;
                         supplierSku: string | null;
+                        stockPacks: number | null;
                     };
                 };
             };
@@ -4786,6 +4790,7 @@ export interface operations {
                         fromPacks: number;
                         unitPriceMinor: number;
                     }[];
+                    stockPacks?: number;
                 };
             };
         };
@@ -4897,6 +4902,7 @@ export interface operations {
                         version: number;
                         active: boolean;
                         supplierSku: string | null;
+                        stockPacks: number | null;
                     };
                 };
             };

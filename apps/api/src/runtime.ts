@@ -26,6 +26,7 @@ const keys = [
   'GROQ_STT_USD_PER_HOUR',
   'RECOMMENDATION_RANKING_POLICY',
   'RECOMMENDATION_TOPSIS_PORT',
+  'RECOMMENDATION_ALLOCATION_PORT',
 ];
 
 export function configure(target: Extract<ConfigTarget, 'api' | 'worker' | 'manage'>) {
@@ -63,6 +64,12 @@ type Events = {
   'catalog.fixtures_seeded': { products: number; variants: number; offers: number };
   'recommendations.dataset_profiled': DatasetReadiness;
   'recommendations.associations_evaluated': Awaited<ReturnType<typeof recommendationAssociationReport>>;
+  'recommendations.allocation_shadow': {
+    algorithmVersion: string;
+    outcome: string;
+    fallbackUsed: boolean;
+    durationMs: number;
+  };
   'recommendations.topsis_shadow': {
     algorithmVersion: string;
     candidateCount: number;

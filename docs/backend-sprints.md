@@ -16,7 +16,7 @@ The [mobile UI/UX plan before Live Test](design/mobile-ui-ux-before-live-test.md
 | 3. Business setup and delivery | 3–4, 6, 10 | Done locally | Manage business profiles and active/default buyer addresses, configure audited supplier order minimums and delivery settings, and document local pilot coverage and manual verification. |
 | 4. Catalog moderation and imports | 5–6, 10–11 | Done locally | Variant edits for existing products, barcode and supplier SKU rules, audited resolution of compatible unused duplicates, and validated catalog and offer imports. |
 | 5. Pilot operations and release | 3–4, 9–11, 15 | In progress | Recovery and account deletion before public signup, real-device provider verification, staging checks, backups and restore drill, request tracing, and an operational runbook. |
-| 6. Basket optimization | 7–9 | In progress | The buyer app presents all four strategy states and saves preferences. TOPSIS shadow evaluation on pilot baskets and the stock, delivery and cancellation rules for split allocation remain open. |
+| 6. Basket optimization | 7–9 | In progress | The buyer app presents all four strategy states and saves preferences. Counted stock holds and OR-Tools shadow comparison are implemented. Pilot evaluation and grouped checkout remain open. |
 | 7. Arabic voice search | 5, 7, 12 | In progress | The buyer app shares one searchable catalog for Arabic and English discovery and voice review. Compare speech models on labeled Egyptian recordings and verify both phones. |
 | 8. Frequently bought together | 13 | Data-dependent | Home and product pages use catalog rules for eligible offers. An offline association-pair report waits for adequate delivered baskets before comparing with popularity. |
 | 9. Ranking experiments | 14 | Data-dependent | Report delivery-based time split counts, then compare XGBoost with the deterministic baseline and evaluate in shadow mode before rollout. |
@@ -70,6 +70,7 @@ The [mobile UI/UX plan before Live Test](design/mobile-ui-ux-before-live-test.md
   - [x] Verify that the mobile comparison rejects snapshots with an old cart revision, a different address or a passed expiry. Keep the checkout quote action above the optional comparison.
   - [ ] Confirm release weights and review TOPSIS shadow results on representative pilot baskets.
   - [x] Share comparison cards between buyer and preview, group identical offers and show price and delivery differences.
+  - [x] Add a floating dock over scrolling content for both roles, short bilingual labels, full-width cart address details and motion for cart rows and priority changes. Show one save action, ranking weights when available and the reason split delivery is unavailable. On 2026-12-15, `pnpm check` and all nine mobile basket tests passed, including tied offers and unavailable priorities.
   - [x] Add the scrollable offer sheet, responsive product cards, offer quantity controls, unsaved-cart guard, checkout breakdown and offline Product to checkout scenario.
   - [ ] Verify basket comparison, strategy expiry and selection feedback on physical Android and iPhone devices.
   - [x] Add safe dev configuration validation, structured operational logs, and per-action audit metadata.
@@ -87,8 +88,13 @@ The [mobile UI/UX plan before Live Test](design/mobile-ui-ux-before-live-test.md
   - [ ] Verify tab icons, directional controls and the SVG loading state on installed Android and iOS builds with large text, screen readers and Reduce Motion.
   - [ ] Compare Arabic and English text alignment and gestures on real Android and iPhone devices. Verify Google sign-in and signup on both internal builds.
   - [ ] Verify launcher icons, native direction changes and screen-reader order on installed Android and iOS builds.
-  - [ ] Confirm split orders, inventory commitments, cancellation and delivery rules.
-  - [ ] Build the bounded Python and OR-Tools MVP allocation and verify it against a deterministic fallback after confirming the allocation constraints.
+  - [x] Review the current multi-supplier request and result handling and document the [basket allocation plan](design/basket-allocation-plan.md) on 2026-12-15. The previous opt-in suppressed cheapest and fastest results.
+  - [x] Preserve eligible single-supplier results for both flag values and add six offline split-basket cases with separate delivery charges and a shipment sheet.
+  - [x] Retain scoped per-line candidates and evaluate proposed assignments internally with exact packs, expiry, a two-supplier limit, per-shipment minimums, tax and delivery. On 2026-12-15, API regeneration, 33 infrastructure tests, 17 API tests, 30 fresh PostgreSQL integration tests, Android and iOS export and Graphify refresh passed.
+  - [ ] Verify the split preview on physical devices with large text, both locales and reduced motion. Validate grouped fulfillment before opening real allocation.
+  - [x] Approve the v1 whole-line limit of two suppliers, single-supplier ties, ten-minute holds and all-or-nothing confirmation.
+  - [ ] Implement linked orders and post-acceptance COD collection and cancellation rules.
+  - [x] Implement bounded Python OR-Tools shadow allocation with an independently priced NestJS reference. On 2026-12-15, 60 generated cases matched exhaustive search. Local HTTP smoke matched 50,000 piastres for two shipments.
 - [ ] **Sprint 7 · Arabic voice search**
   - [x] Cover Egyptian carton spellings and duals in typed discovery and transcript matching.
   - [ ] Measure held-out bilingual Recall@5 and p95 with five concurrent requests and evaluate real recordings.
@@ -140,6 +146,7 @@ The [mobile UI/UX plan before Live Test](design/mobile-ui-ux-before-live-test.md
   - [ ] Confirm requirements before implementing stock quantities, movements, reservations or scheduled price lists.
 - [ ] **Phase 7 · Search, comparison and scoring**
   - [ ] Check offer sheet dismissal, focus return, large text and reduced motion on Android and iOS.
+  - [ ] Check the dock over scrolling content on both platforms in light and dark modes, Arabic and English. Verify long addresses, safe-area clearance, large tab labels and an unobstructed last cart action.
   - [ ] Verify the mobile comparison layout against repeatable cheapest, fastest, balanced and unavailable fixtures.
   - [x] Compare eligible offers with deterministic ranking by payable total, delivery time and offer ID.
   - [x] Compare complete single-supplier baskets using the cart's exact pack configuration.
@@ -157,10 +164,12 @@ The [mobile UI/UX plan before Live Test](design/mobile-ui-ux-before-live-test.md
 - [ ] **Phase 8 · Python recommendation service and OR-Tools**
   - [x] Record Python and OR-Tools split optimization as MVP scope in the hybrid ADR.
   - [x] Implement the bounded private Python ranking interface and add reproducible local startup and tests.
-  - [ ] Confirm stock capacities, split and fulfillment rules and versioned solver objectives. Implement the adapter, solver and bounded fallback with infeasibility and outage tests.
+  - [x] Implement whole-lines-v1, aggregate minimums and shipping, outage fallback, invalid-result rejection and stock validation.
+  - [ ] Measure disagreement, latency and eligibility on representative pilot baskets before activation.
 - [ ] **Phase 9 · Cart, checkout, orders and inventory consistency**
   - [x] Verify single-supplier carts, revalidated checkout quotes, idempotent COD order placement, order history and audited transitions.
-  - [ ] Verify collection and operating procedures in the pilot. Extend inventory guarantees if the business adopts stock reservations.
+  - [x] Add stock reporting, hold expiry, transactional confirmation and cancellation restoration. Migration 011 and 30 integration tests passed on fresh PostgreSQL. 33 infrastructure tests, 18 API tests and 5 Python tests passed. OpenAPI and TypeScript regenerated.
+  - [ ] Verify collection and operating procedures in the pilot.
 - [ ] **Phase 10 · Admin, operations and audit**
   - [x] Approve businesses, moderate product visibility and inspect or retry failed jobs through admin APIs.
   - [x] Verify the audited catalog duplicate decision trail.
@@ -235,7 +244,7 @@ Use the [Sprint 5 verification runbook](operations.md#sprint-5-verification) for
 - December 8, 2026. Cart recommendations check the address, revision and deadline before display and before selection. The UI hides expired comparisons on foreground return and offers a refresh. The checkout quote action appears above the comparison. The workspace checks cover stale and expired data, and 30 tests passed against fresh PostgreSQL 17.12, including checkout pricing and recommendation selection. Android and iOS development bundles exported. Pilot weights and the physical-phone run remain open. [Phase 7 acceptance](recommendation-phases.md#phase-7-local-acceptance)
 - December 8, 2026. The buyer comparison tab displays the four strategy outcomes from `POST /recommendations/strategies`. It checks address, cart revision and expiry, records the chosen preference, and reloads a snapshot if another selection was recorded first. Checkout uses its existing cart and quote. Android and iOS bundle exports passed. Physical-device acceptance and pilot weights remain open. [Mobile verification steps](api/MOBILE_CONTRACT.md#verify-voice-search-and-basket-strategies)
 - December 3, 2026. Python TOPSIS compares the eligible basket with the weighted result after snapshot creation. `pnpm check` passed 25 tests, `pnpm run test:ranking` passed four tests, and all 24 tests passed against a fresh native PostgreSQL database. A live loopback run recorded agreement, disagreement and provider outage. Swagger and the typed client regenerated, and Swagger access was verified in local and non-local modes. The ranking watcher tests Python source and lockfile edits. [Local TOPSIS setup](api.md#compare-topsis-locally)
-- Next Sprint 6 work is to evaluate representative pilot baskets, confirm release weights and the default ranking method, and verify checkout on physical phones. Phase 8 allocation requires per-offer stock quantities and agreed split and fulfillment rules. [Open ranking and allocation decisions](adr/0002-hybrid-recommendation-architecture.md#decisions-needed-before-activation)
+- Next Sprint 6 work is to evaluate representative pilot baskets, confirm release weights and the default ranking method, and verify checkout on physical phones. Run allocation in shadow mode on counted offers before changing the buyer contract. [Open ranking and allocation decisions](adr/0002-hybrid-recommendation-architecture.md#decisions-needed-before-activation)
 - December 3, 2026. Migration `008` adds expiring recommendation snapshots. Buyer-scoped reads and selection feedback preserve the first confirmed choice under concurrent retries. Explicitly configured weights enable a versioned NestJS fallback for delivered cost and delivery days. All 24 integration tests passed on PostgreSQL. The upgrade from `007` preserved the fixture buyer addresses and was applied locally after verification. [Snapshot and ranking acceptance](recommendation-phases.md#phase-7-local-acceptance)
 - December 3, 2026. `POST /recommendations/strategies` exposes all four strategy states and selects the cheapest and fastest complete single-supplier options from the current cart. The live contract preserves exact pack pricing, buyer address scope and supplier confirmation, and serializes new money fields as decimal EGP strings. The PostgreSQL fixture preferred different suppliers for the two objectives. Swagger and the generated client include the route. [Phase 7 acceptance](recommendation-phases.md#phase-7-local-acceptance)
 - An approved buyer can compare the current cart at one of their active addresses. An option requires one supplier that covers the address and has fresh offers for every line with the same variant, pack size, sale unit and quantity.
@@ -303,7 +312,7 @@ Use the [Sprint 5 verification runbook](operations.md#sprint-5-verification) for
 | --- | --- | --- |
 | Pilot release | 0, 3, 4, 9, 10, 11, 15 | Confirm pilot coverage, private document handling and COD procedures. Provision Live Test and verify provider sandboxes, operator access, queue alerts, device flows, load and off-host recovery. |
 | Catalog and voice quality | 5, 12 | Review duplicate catalog records across products and decide how to handle variants that already have listings. Evaluate labeled Egyptian Arabic recordings and confirm the buyer flow on both phones. |
-| Basket ranking and allocation | 6, 7, 8, 9 | Approve ranking weights and compare TOPSIS on representative baskets. Agree inventory commitments, split fulfillment and cancellation before implementing OR-Tools and reservation-aware checkout. |
+| Basket ranking and allocation | 6, 7, 8, 9 | Approve ranking weights and compare TOPSIS on representative baskets. Review shadow results and agree grouped fulfillment and post-acceptance cancellation before enabling split checkout. |
 | Learned recommendations | 13, 14 | Collect eligible delivered orders, prepare the time splits, compare associations with popularity and evaluate XGBoost before shadow testing. |
 
 Continue with the bilingual holdout benchmark, native review of the Sprint 6 comparison cards and Sprint 7 recording checks. After the mobile acceptance run, continue Sprint 5 with Live Test provisioning, then run the release smoke and pilot load checks against its HTTPS origin. Keep the Sprint 6 split-order implementation and Sprint 8 and 9 model training behind their listed dependencies.

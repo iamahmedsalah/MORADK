@@ -4247,7 +4247,7 @@
     "/recommendations/strategies": {
       "post": {
         "operationId": "basketStrategies",
-        "summary": "Rank the current exact-pack cart and save eligible single-supplier recommendations",
+        "summary": "Rank full-cart suppliers independently of optional split optimization",
         "security": [
           {
             "bearerAuth": []
@@ -8966,6 +8966,18 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "stockPacks": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "required": [
@@ -8991,7 +9003,8 @@
                           "validUntil",
                           "version",
                           "active",
-                          "supplierSku"
+                          "supplierSku",
+                          "stockPacks"
                         ],
                         "additionalProperties": false
                       }
@@ -9047,6 +9060,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "stockPacks": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000000
+                  },
                   "minimumPacks": {
                     "type": "integer",
                     "minimum": 1,
@@ -9273,6 +9291,18 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "stockPacks": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -9298,7 +9328,8 @@
                     "validUntil",
                     "version",
                     "active",
-                    "supplierSku"
+                    "supplierSku",
+                    "stockPacks"
                   ],
                   "additionalProperties": false
                 }
@@ -9891,6 +9922,18 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "stockPacks": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -9916,7 +9959,8 @@
                     "validUntil",
                     "version",
                     "active",
-                    "supplierSku"
+                    "supplierSku",
+                    "stockPacks"
                   ],
                   "additionalProperties": false
                 }
@@ -10076,7 +10120,7 @@
     "/supplier/offers/{id}": {
       "put": {
         "operationId": "offerUpdate",
-        "summary": "Replace quantity terms and report supplier-confirmed availability",
+        "summary": "Replace quantity terms and optionally set on-hand packs including active holds",
         "security": [
           {
             "bearerAuth": []
@@ -10139,6 +10183,11 @@
                       ],
                       "additionalProperties": false
                     }
+                  },
+                  "stockPacks": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000000000
                   }
                 },
                 "required": [
@@ -10507,6 +10556,18 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "stockPacks": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
                     }
                   },
                   "required": [
@@ -10532,7 +10593,8 @@
                     "validUntil",
                     "version",
                     "active",
-                    "supplierSku"
+                    "supplierSku",
+                    "stockPacks"
                   ],
                   "additionalProperties": false
                 }

@@ -2,7 +2,8 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
-import type { Strategy } from './comparison';
+import { AllocationPreview } from './allocation-preview';
+import type { ComparisonResult, Strategy } from './comparison';
 import { ComparisonCards } from './comparison-cards';
 import { sampleOffers } from './comparison-fixture';
 import { useLocale } from './locale';
@@ -14,6 +15,7 @@ const scenarios = {
   shopping: ['من المنتج للدفع', 'Product to checkout'],
   voice: ['البحث بالصوت', 'Voice search'],
   match: ['تأكيد الصنف', 'Confirm match'],
+  allocation: ['تقسيم السلة · بيانات تجريبية', 'Split basket · Sample data'],
   strategies: ['استراتيجيات المقارنة', 'Comparison strategies'],
   related: ['غالبًا بيتطلب معاه', 'Frequently bought together'],
   feedback: ['إرسال ملاحظات', 'Send feedback'],
@@ -82,6 +84,7 @@ function ScenarioScreen({ scenario }: { scenario: Scenario }) {
       <Heading title={bilingual(scenarios[scenario][0], scenarios[scenario][1])} />
       {(scenario === 'voice' || scenario === 'match') && <VoiceFlow matchOnly={scenario === 'match'} />}
       {scenario === 'shopping' && <ShoppingPreview />}
+      {scenario === 'allocation' && <AllocationPreview />}
       {scenario === 'strategies' && <Strategies />}
       {scenario === 'related' && <Related />}
       {scenario === 'feedback' && <Feedback />}
@@ -182,6 +185,10 @@ function Strategies() {
   const [merged, setMerged] = useState(false);
   const [empty, setEmpty] = useState(false);
   const offers = sampleOffers(language === 'en');
+  const preview: ComparisonResult[] = offers.map((offer): ComparisonResult => {
+    if (empty) return { strategy: offer.strategy, available: false, unavailableReason: 'NO_FEASIBLE_SINGLE_SUPPLIER' };
+    return merged ? { ...offers[0], strategy: offer.strategy, rankingWeights: offer.rankingWeights } : offer;
+  });
   return (
     <>
       <StateCard title={bilingual('سلة مقارنة تجريبية', 'Sample comparison basket')} icon="compare">
@@ -224,13 +231,10 @@ function Strategies() {
       </StateCard>
       <ComparisonCards
         key={String(merged) + String(empty)}
-        results={
-          empty
-            ? [{ strategy: 'lowest_total_cost', available: false, unavailableReason: 'NO_FEASIBLE_SINGLE_SUPPLIER' }]
-            : merged
-              ? [offers[0], { ...offers[0], strategy: 'fastest' }]
-              : offers
-        }
+        results={[
+          ...preview,
+          { strategy: 'best_combination', available: false, unavailableReason: 'MULTI_SUPPLIER_DISABLED' },
+        ]}
         selected={selected}
         onChoose={setSelected}
       />

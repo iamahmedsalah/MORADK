@@ -1,17 +1,15 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { connect } from 'node:net';
-import { basename, resolve, sep } from 'node:path';
+import { existsSync, readdirSync, statSync } from 'node:fs';
+import { extname, resolve } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 import { readEnv, validateConfig } from '../packages/runtime-config/index.mjs';
 import { apiPort, lanAddresses, probeApi } from './api-reachability.mjs';
+import { ensureLocalDatabase, listening } from './local-db.mjs';
 import { mobileEnv } from './mobile-env.mjs';
 
 const workspace = fileURLToPath(new URL('../', import.meta.url));
-const managed = resolve(workspace, '.expo/moradk-local-db');
 const windows = process.platform === 'win32';
 const children = [];
 let stopping = false;
@@ -46,96 +44,18 @@ function launch(args, options) {
   return done;
 }
 
-function listening(host, port) {
-  return new Promise((done) => {
-    const socket = connect({ host, port, timeout: 750 });
-    const finish = (open) => {
-      socket.destroy();
-      done(open);
-    };
-    socket.once('connect', () => finish(true));
-    socket.once('timeout', () => finish(false));
-    socket.once('error', () => finish(false));
-  });
-}
-
-async function ensureLocalDatabase(db) {
-  const port = Number(db.port || 5432);
-  const { Client } = createRequire(resolve(workspace, 'apps/api/package.json'))('pg');
-  async function ready() {
-    const client = new Client({ connectionString: db.href, connectionTimeoutMillis: 5000, query_timeout: 5000 });
-    try {
-      await client.connect();
-      await client.query('SELECT 1');
-      return 'ready';
-    } catch (error) {
-      if (error.code === '57P03') return 'recovering';
-      return !error.code || error.code === 'ECONNREFUSED' || error.code === 'ECONNRESET' ? 'starting' : 'failed';
-    } finally {
-      await client.end().catch(() => {});
+function needsApiBuild() {
+  const mainJs = resolve(workspace, 'apps/api/dist/src/main.js');
+  const workerJs = resolve(workspace, 'apps/api/dist/src/worker-main.js');
+  if (!existsSync(mainJs) || !existsSync(workerJs)) return true;
+  const builtMtime = Math.min(statSync(mainJs).mtimeMs, statSync(workerJs).mtimeMs);
+  const srcDir = resolve(workspace, 'apps/api/src');
+  for (const entry of readdirSync(srcDir, { withFileTypes: true })) {
+    if (entry.isFile() && entry.name.endsWith('.ts') && statSync(resolve(srcDir, entry.name)).mtimeMs > builtMtime) {
+      return true;
     }
   }
-  if (await listening(db.hostname, port)) return waitForDatabase();
-  const launcher = resolve(managed, 'launcher.json');
-  const data = resolve(managed, 'data');
-  if (!windows || !existsSync(launcher) || !existsSync(resolve(data, 'PG_VERSION'))) return false;
-  const config = JSON.parse(readFileSync(launcher, 'utf8'));
-  const postgres = resolve(workspace, config.executable);
-  const tools = resolve(workspace, '.expo') + sep;
-  if (
-    db.hostname !== '127.0.0.1' ||
-    db.pathname !== '/moradk' ||
-    port !== config.port ||
-    !postgres.startsWith(tools) ||
-    basename(postgres) !== 'postgres.exe' ||
-    !existsSync(postgres)
-  )
-    return false;
-
-  console.info('[MORADK] Starting workspace PostgreSQL.');
-  const launched = spawnSync(
-    'powershell.exe',
-    [
-      '-NoProfile',
-      '-NonInteractive',
-      '-Command',
-      `$ErrorActionPreference = 'Stop'
-    $data = '"' + $env:MORADK_PG_DATA + '"'
-    Start-Process -FilePath $env:MORADK_PG_EXE -ArgumentList '-D',$data,'-h','127.0.0.1','-p',$env:MORADK_PG_PORT -WindowStyle Hidden -RedirectStandardError $env:MORADK_PG_LOG -RedirectStandardOutput $env:MORADK_PG_OUTPUT`,
-    ],
-    {
-      env: {
-        ...process.env,
-        MORADK_PG_DATA: data,
-        MORADK_PG_EXE: postgres,
-        MORADK_PG_PORT: String(port),
-        MORADK_PG_LOG: resolve(managed, 'postgres.log'),
-        MORADK_PG_OUTPUT: resolve(managed, 'stdout.log'),
-      },
-      windowsHide: true,
-      stdio: 'ignore',
-      timeout: 10000,
-    },
-  );
-  if (launched.status !== 0) return false;
-  return waitForDatabase();
-
-  async function waitForDatabase() {
-    const startedAt = Date.now();
-    let deadline = startedAt + 30000;
-    let recovering = false;
-    while (!stopping && Date.now() < deadline) {
-      const status = await ready();
-      if (status === 'ready' || status === 'failed') return status === 'ready';
-      if (status === 'recovering' && !recovering) {
-        recovering = true;
-        deadline = startedAt + 240000;
-        console.info('[MORADK] Waiting for local PostgreSQL to finish startup.');
-      }
-      await wait(1000);
-    }
-    return false;
-  }
+  return false;
 }
 
 async function main() {
@@ -161,24 +81,41 @@ async function main() {
     );
     return 1;
   }
-  if (!(await ensureLocalDatabase(db))) {
+  if (!(await ensureLocalDatabase(db, () => stopping))) {
     if (!stopping)
       console.error('[MORADK] Start the local PostgreSQL instance configured in .env and run pnpm dev:phone again.');
     return 1;
+  }
+  if (stopping) return 130;
+  if (needsApiBuild()) {
+    const pnpm = process.env.npm_execpath;
+    const isScript = Boolean(pnpm && ['.js', '.cjs', '.mjs'].includes(extname(pnpm)));
+    const buildArgs = isScript ? [pnpm, 'run', 'build:api'] : ['run', 'build:api'];
+    const buildResult = spawnSync(isScript ? process.execPath : pnpm || (windows ? 'pnpm.cmd' : 'pnpm'), buildArgs, {
+      cwd: workspace,
+      stdio: 'inherit',
+    });
+    if (buildResult.status !== 0) {
+      if (!stopping) console.error('[MORADK] API build failed. Run pnpm build:api to see details.');
+      return buildResult.status ?? 1;
+    }
   }
   if (stopping) return 130;
   const developmentEnv = {
     ...process.env,
     EXPO_PUBLIC_DEMO_ACCOUNTS: mobileEnv().EXPO_PUBLIC_DEMO_ACCOUNTS ?? 'true',
   };
-  const backend = launch(['infra/dev-lan.mjs'], {
-    env: {
-      ...developmentEnv,
-      TURBO_UI: 'false',
-      API_INTERNAL_URL: env.API_INTERNAL_URL?.trim() || `http://127.0.0.1:${port}`,
-    },
+  const api = launch(['--watch', '--watch-path=dist/src', 'dist/src/main.js'], {
+    cwd: resolve(workspace, 'apps/api'),
+    env: { ...developmentEnv, HOST: '0.0.0.0' },
     stdio: ['ignore', 'inherit', 'inherit'],
   });
+  const worker = launch(['--watch', '--watch-path=../api/dist/src', '../api/dist/src/worker-main.js'], {
+    cwd: resolve(workspace, 'apps/worker'),
+    env: developmentEnv,
+    stdio: ['ignore', 'inherit', 'inherit'],
+  });
+  const backend = Promise.race([api, worker]);
   const deadline = Date.now() + 90000;
   while (!stopping && Date.now() < deadline) {
     const status = await Promise.race([Promise.all(addresses.map((host) => probeApi(host, port))), backend]);

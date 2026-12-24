@@ -2,6 +2,7 @@ import { parseRecommendationRankingPolicy } from '@moradk/runtime-config';
 import { Injectable } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 
+import { AllocationShadow } from './allocation-shadow.js';
 import { basketStrategies, type Strategy } from './basket-strategies.js';
 import { Catalog } from './catalog.js';
 import { Db } from './db.js';
@@ -59,6 +60,9 @@ export async function pruneRecommendationSnapshots(db: Db) {
 
 @Injectable()
 export class Recommendations {
+  private readonly allocation = process.env.RECOMMENDATION_ALLOCATION_PORT
+    ? new AllocationShadow(Number(process.env.RECOMMENDATION_ALLOCATION_PORT))
+    : undefined;
   private readonly rankingPolicy = parseRecommendationRankingPolicy(process.env.RECOMMENDATION_RANKING_POLICY);
   private readonly topsis = process.env.RECOMMENDATION_TOPSIS_PORT
     ? new TopsisShadow(Number(process.env.RECOMMENDATION_TOPSIS_PORT))
@@ -72,6 +76,7 @@ export class Recommendations {
   async create(actor: Actor, addressId: string, allowMultipleSuppliers: boolean, strategy?: Strategy) {
     const buyer = actor.organizationId;
     const basket = await this.catalog.eligibleBasketOptions(buyer, addressId);
+    if (allowMultipleSuppliers && this.allocation) void this.allocation.run(basket.inputs);
     const payload = basketStrategies(basket, allowMultipleSuppliers, strategy, this.rankingPolicy);
     if (!payload.snapshotExpiresAt) return { ...payload, recommendationId: null, selection: null };
 

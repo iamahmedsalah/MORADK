@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node ../api/dist/src/worker-main.js",
-    "dev": "node --watch ../api/dist/src/worker-main.js"
+    "dev": "node --watch --watch-path=../api/dist/src ../api/dist/src/worker-main.js"
   },
   "dependencies": {
     "@moradk/api": "workspace:*"
