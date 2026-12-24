@@ -18,6 +18,9 @@ apps/ranking/.venv/
 apps/ranking/.uv-cache/
 apps/ranking/**/__pycache__/
 
-# Local Graphify index and installed skill
+# Local Graphify index and installed third-party skills
 graphify-out/
 /.agents/skills/graphify/
+/.agents/skills/unslop/
+/.agents/skills/ponytail/
+/.agents/skills/ponytail-*/

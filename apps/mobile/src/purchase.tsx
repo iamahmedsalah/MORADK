@@ -29,27 +29,14 @@ import {
 import { checkoutQuoteError, orderConfirmationUncertain } from './checkout-quote';
 import { CheckoutReview } from './checkout-review';
 import { DeliveredTotal, DetailRow, MoneyRow } from './commerce-ui';
-import { AppIcon } from './icons';
 import { isolate, useLocale } from './locale';
-import { MotionCard } from './motion';
 import { OfferSheet } from './offer-sheet';
 import { PackField } from './pack-field';
 import { packSteps } from './pack-steps';
 import { Heading, OrderBadge, Result, ScreenScroll, StateCard } from './screens';
 import { session } from './session';
 import { useTheme } from './theme';
-import {
-  Button,
-  Copy,
-  Field,
-  InfoBadge,
-  Loading,
-  Problem,
-  StickyBar,
-  TextAction,
-  westernDigits,
-  wholeNumber,
-} from './ui';
+import { Button, Copy, Field, InfoBadge, Loading, Problem, TextAction, westernDigits, wholeNumber } from './ui';
 import { VoiceReview, type VoiceSuggestion } from './voice-review';
 
 const { api } = session;
@@ -273,7 +260,7 @@ export function Catalog({
           </View>
         )}
         <Button
-          icon={filtersOpen ? 'collapse' : 'sliders'}
+          icon={filtersOpen ? 'collapse' : 'expand'}
           light
           expanded={filtersOpen}
           label={filterLabel}
@@ -375,7 +362,7 @@ export function Catalog({
               {!!search && <TextAction label={t('clearSearch')} onPress={clearSearch} />}
             </StateCard>
           )}
-          <View style={styles.productGrid}>
+          <View style={{ gap: 12 }}>
             {catalog.data?.items.map((item) => (
               <CatalogTile key={item.id} product={item} select={() => openProduct(item)} />
             ))}
@@ -818,7 +805,7 @@ export function Cart({
   onBrowse?: () => void;
   onVoice?: () => void;
 }) {
-  const { t, direction, number, amount, date, dayCount, unit } = useLocale();
+  const { t, number, amount, date, dayCount, unit } = useLocale();
   const { styles, colors } = useTheme();
   const client = useQueryClient();
   const cart = useQuery({
@@ -1003,21 +990,25 @@ export function Cart({
             ) : (
               <>
                 <View style={styles.card}>
-                  <DetailRow
-                    icon="store"
-                    title={isolate(cart.data.supplierName ?? '')}
-                    subtitle={
-                      activeAddress
-                        ? isolate(activeAddress.label) + ' · ' + isolate(activeAddress.details)
-                        : t('addAddressFirst')
-                    }
-                  />
-                  <TextAction
-                    icon="map"
-                    label={t('changeAddressShort')}
-                    disabled={busy}
-                    onPress={() => setAddressPickerOpen(!addressPickerOpen)}
-                  />
+                  <View style={styles.spread}>
+                    <View style={{ flexShrink: 1 }}>
+                      <DetailRow
+                        icon="store"
+                        title={isolate(cart.data.supplierName ?? '')}
+                        subtitle={
+                          activeAddress
+                            ? `${isolate(activeAddress.label)} · ${isolate(activeAddress.details)}`
+                            : t('addAddressFirst')
+                        }
+                      />
+                    </View>
+                    <TextAction
+                      icon="map"
+                      label={t('changeAddressShort')}
+                      disabled={busy}
+                      onPress={() => setAddressPickerOpen(!addressPickerOpen)}
+                    />
+                  </View>
                   {addressPickerOpen && (
                     <View style={{ gap: 8 }}>
                       <View style={styles.rule} />
@@ -1045,149 +1036,65 @@ export function Cart({
                   )}
                 </View>
 
-                {!dirty && addressId && comparing && (
-                  <BasketRecommendations
-                    key={addressId + ':' + cart.data.revision}
-                    addressId={addressId}
-                    revision={cart.data.revision}
-                    disabled={busy}
-                  />
-                )}
-                {!comparing &&
-                  cart.data.lines.map((line, index) => (
-                    <MotionCard key={line.offerId} delay={Math.min(index, 4) * 40}>
-                      <View style={styles.card}>
-                        <View style={{ direction, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                          <View
-                            style={{
-                              width: 52,
-                              height: 52,
-                              borderRadius: 10,
-                              backgroundColor: colors.background,
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                            }}
-                          >
-                            <AppIcon name="pack" size={22} color={colors.muted} />
-                          </View>
-                          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                            <Copy strong>{isolate(line.productName)}</Copy>
-                            <Copy muted>
-                              {t('basketLine', {
-                                variant: line.variantName,
-                                packs: number(line.packs),
-                                unit: unit(line.saleUnit, line.packs),
-                                count: number(line.unitsPerPack),
-                              })}
-                            </Copy>
-                          </View>
-                        </View>
-                        <View style={styles.spread}>
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={t('removeLine')}
-                            disabled={busy}
-                            onPress={() => changePacks(line.offerId, 0)}
-                            style={{
-                              direction,
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              gap: 4,
-                              paddingVertical: 6,
-                              paddingHorizontal: 8,
-                            }}
-                          >
-                            <AppIcon name="delete" size={15} color={colors.error} />
-                            <Text style={[styles.strong, { fontSize: 13, color: colors.error }]}>
-                              {t('removeLine')}
-                            </Text>
-                          </Pressable>
-                          <View
-                            style={{
-                              direction,
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              gap: 8,
-                              backgroundColor: colors.background,
-                              borderColor: colors.border,
-                              borderWidth: 1,
-                              borderRadius: 10,
-                              padding: 3,
-                            }}
-                          >
-                            <Pressable
-                              accessibilityRole="button"
-                              accessibilityLabel={t('packLess')}
-                              disabled={busy}
-                              onPress={() => changePacks(line.offerId, Math.max(0, line.packs - 1))}
-                              style={{
-                                width: 32,
-                                height: 32,
-                                borderRadius: 8,
-                                backgroundColor: colors.solid,
-                                borderColor: colors.border,
-                                borderWidth: 1,
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                              }}
-                            >
-                              <AppIcon
-                                name={line.packs <= 1 ? 'delete' : 'minus'}
-                                size={15}
-                                color={line.packs <= 1 ? colors.error : colors.ink}
-                              />
-                            </Pressable>
-                            <Text style={[styles.strong, { minWidth: 28, textAlign: 'center', fontSize: 15 }]}>
-                              {number(line.packs)}
-                            </Text>
-                            <Pressable
-                              accessibilityRole="button"
-                              accessibilityLabel={t('packMore')}
-                              disabled={busy || line.packs >= 10000}
-                              onPress={() => changePacks(line.offerId, line.packs + 1)}
-                              style={{
-                                width: 32,
-                                height: 32,
-                                borderRadius: 8,
-                                backgroundColor: colors.primary,
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                              }}
-                            >
-                              <AppIcon name="plus" size={15} color={colors.onPrimary} />
-                            </Pressable>
-                          </View>
-                        </View>
-                      </View>
-                    </MotionCard>
-                  ))}
+                {cart.data.lines.map((line) => (
+                  <View key={line.offerId} style={styles.card}>
+                    <DetailRow
+                      icon="pack"
+                      title={isolate(line.productName)}
+                      subtitle={t('basketLine', {
+                        variant: line.variantName,
+                        packs: number(line.packs),
+                        unit: unit(line.saleUnit, line.packs),
+                        count: number(line.unitsPerPack),
+                      })}
+                    />
+                    <CartQuantity
+                      draft={
+                        edits[line.offerId]?.original === line.packs ? edits[line.offerId].draft : String(line.packs)
+                      }
+                      setDraft={(draft) => {
+                        setEdits((prev) => ({ ...prev, [line.offerId]: { original: line.packs, draft } }));
+                        setComparison(undefined);
+                      }}
+                      packs={line.packs}
+                      unit={unit(line.saleUnit)}
+                      busy={busy}
+                      onSave={(packs) => changePacks(line.offerId, packs)}
+                    />
+                  </View>
+                ))}
 
                 {dirty && <InfoBadge icon="warning" tone="warning" label={t('saveBeforeQuote')} />}
 
                 {!comparing && (
                   <View style={styles.card}>
-                    <View style={styles.spread}>
-                      <Copy strong>
-                        {t('basketCounts', {
-                          items: number(cart.data.lines.length),
-                          packs: number(cartPackCount),
-                        })}
-                      </Copy>
-                      <TextAction
-                        icon="compare"
-                        label={t('compareBasket')}
-                        disabled={busy || dirty || !addressId}
-                        onPress={onCompare}
-                      />
-                    </View>
+                    <Copy strong>
+                      {t('basketCounts', {
+                        items: number(cart.data.lines.length),
+                        packs: number(cartPackCount),
+                      })}
+                    </Copy>
                     <Copy muted>{t('singleSupplierNote')}</Copy>
+                    <Button
+                      icon="calculate"
+                      label={t('calculateTotal')}
+                      disabled={busy || dirty || !addressId}
+                      onPress={createQuote}
+                    />
+                    <Button
+                      icon="compare"
+                      light
+                      label={t('compareBasket')}
+                      disabled={busy || dirty || !addressId}
+                      onPress={onCompare}
+                    />
                   </View>
                 )}
 
                 {comparing && (
                   <Button
                     icon="compare"
-                    label={t('allSupplierTotals')}
+                    label={t('compareBasket')}
                     light
                     disabled={busy || dirty || !addressId}
                     onPress={() =>
@@ -1242,7 +1149,7 @@ export function Cart({
                       </OfferSheet>
                     </View>
                   ))}
-                {!comparing && !dirty && addressId && (
+                {!dirty && addressId && (
                   <BasketRecommendations
                     key={`${addressId}:${cart.data.revision}`}
                     addressId={addressId}
@@ -1276,18 +1183,48 @@ export function Cart({
           onBack={() => setDraftQuote(undefined)}
         />
       )}
-      {!quote && !comparing && !!cart.data?.lines.length && (
-        <StickyBar
-          label={isolate(cart.data.supplierName ?? '')}
-          value={t('basketCounts', { items: number(cart.data.lines.length), packs: number(cartPackCount) })}
-          ctaLabel={t('calculateTotal')}
-          ctaIcon="calculate"
-          disabled={busy || dirty || !addressId}
-          busy={busy}
-          onPress={createQuote}
-        />
-      )}
     </ScreenScroll>
+  );
+}
+
+function CartQuantity({
+  draft,
+  setDraft,
+  packs,
+  unit,
+  busy,
+  onSave,
+}: {
+  packs: number;
+  unit: string;
+  busy: boolean;
+  draft: string;
+  setDraft: (value: string) => void;
+  onSave: (packs: number) => void;
+}) {
+  const { t } = useLocale();
+  const { styles } = useTheme();
+
+  const count = wholeNumber(draft, 10000, 1);
+  return (
+    <>
+      <PackField unit={unit} value={draft} change={setDraft} busy={busy} />
+      <View style={styles.row}>
+        <Button
+          icon="check"
+          light
+          label={t('saveQuantity')}
+          disabled={busy || count === undefined || count === packs}
+          onPress={() => {
+            if (count !== undefined) onSave(count);
+          }}
+        />
+        {count !== packs && (
+          <Button light icon="cancel" disabled={busy} label={t('resetCount')} onPress={() => setDraft(String(packs))} />
+        )}
+        <Button icon="delete" label={t('removeLine')} light disabled={busy} onPress={() => onSave(0)} />
+      </View>
+    </>
   );
 }
 
@@ -1394,52 +1331,12 @@ export function Orders({ onAddresses }: { onAddresses?: () => void }) {
                 <OrderBadge state={order.state} />
                 <InfoBadge icon="cash" tone="warning" label={t('unpaid')} />
               </View>
-              {order.state !== 'cancelled' && order.state !== 'rejected' && <OrderProgress state={order.state} />}
             </Pressable>
           );
         })}
         <Pages offset={offset} next={orders.data?.nextOffset} change={setOffset} />
       </Result>
     </ScreenScroll>
-  );
-}
-
-function OrderProgress({ state }: { state: Order['state'] }) {
-  const { t, direction } = useLocale();
-  const { colors, styles } = useTheme();
-  const stepIndex =
-    state === 'delivered' ? 3 : state === 'dispatched' ? 2 : state === 'accepted' || state === 'preparing' ? 1 : 0;
-  const steps = ['orderStepPlaced', 'orderStepPreparing', 'orderStepDispatched', 'orderStepDelivered'] as const;
-  return (
-    <View style={{ direction, flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 4 }}>
-      {steps.map((key, idx) => {
-        const active = idx <= stepIndex;
-        return (
-          <View key={key} style={{ flex: 1, gap: 3 }}>
-            <View
-              style={{
-                height: 4,
-                borderRadius: 2,
-                backgroundColor: active ? colors.primary : colors.border,
-              }}
-            />
-            <Text
-              numberOfLines={1}
-              style={[
-                styles.text,
-                {
-                  fontSize: 10,
-                  textAlign: 'center',
-                  color: active ? colors.primary : colors.muted,
-                },
-              ]}
-            >
-              {t(key)}
-            </Text>
-          </View>
-        );
-      })}
-    </View>
   );
 }
 
@@ -1472,11 +1369,13 @@ function OrderDetail({ id }: { id: string }) {
       {data && (
         <>
           <View style={styles.card}>
-            <DetailRow
-              icon="store"
-              title={isolate(data.snapshot.supplierName)}
-              subtitle={`${isolate(data.snapshot.address.label)} · ${isolate(data.snapshot.address.details)}`}
-            />
+            <View style={styles.spread}>
+              <DetailRow
+                icon="store"
+                title={isolate(data.snapshot.supplierName)}
+                subtitle={`${isolate(data.snapshot.address.label)} · ${isolate(data.snapshot.address.details)}`}
+              />
+            </View>
             <View style={styles.row}>
               <OrderBadge state={data.state} />
               <InfoBadge icon="cash" tone="warning" label={t('unpaid')} />

@@ -1,11 +1,11 @@
 import * as SecureStore from 'expo-secure-store';
 import { useMemo, useRef, useState } from 'react';
-import { Image, PanResponder, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, PanResponder, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AppIcon } from './icons';
 import { useLocale } from './locale';
 import { MotionCard, MotionScene } from './motion';
-import { useTheme } from './theme';
+import { Glass, useTheme } from './theme';
 import { Button } from './ui';
 import { TextAction } from './ui';
 
@@ -88,89 +88,30 @@ export function Welcome({
   onRegister: () => void;
   onPreview?: () => void;
 }) {
-  const { t, direction } = useLocale();
-  const { colors, styles } = useTheme();
-  const [role, setRole] = useState<'buyer' | 'supplier'>('buyer');
+  const { t } = useLocale();
+  const { styles } = useTheme();
   return (
     <ScrollView style={styles.scroll} contentContainerStyle={[styles.content, layout.page]}>
       <EntryLanguage />
       <MotionCard>
-        <View style={[styles.card, layout.hero]}>
+        <Glass form style={[styles.card, layout.hero]}>
           <BrandMark large />
           <Text style={[styles.brand, layout.center]}>{t('brand')}</Text>
           <Text accessibilityRole="header" style={[styles.heading, layout.center]}>
             {t('welcomeTitle')}
           </Text>
           <Text style={[styles.text, styles.muted, layout.center]}>{t('welcomeSubtitle')}</Text>
+        </Glass>
+      </MotionCard>
+      <MotionCard delay={70}>
+        <View style={styles.card}>
+          <Text style={styles.strong}>{t('welcomeValue1')}</Text>
+          <Text style={styles.strong}>{t('welcomeValue2')}</Text>
+          <Text style={styles.strong}>{t('welcomeValue3')}</Text>
         </View>
       </MotionCard>
-
-      <MotionCard delay={60}>
-        <View style={{ gap: 8 }}>
-          <Text style={[styles.strong, styles.muted, { fontSize: 13 }]}>{t('roleChooseTitle')}</Text>
-          <View style={{ gap: 8 }}>
-            {(
-              [
-                ['buyer', 'store', 'roleBuyerTitle', 'roleBuyerSubtitle'],
-                ['supplier', 'delivery', 'roleSupplierTitle', 'roleSupplierSubtitle'],
-              ] as const
-            ).map(([key, icon, titleKey, subKey]) => {
-              const selected = role === key;
-              return (
-                <Pressable
-                  key={key}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  onPress={() => setRole(key)}
-                  style={[
-                    styles.card,
-                    {
-                      direction,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: 12,
-                      borderColor: selected ? colors.primary : colors.border,
-                      borderWidth: selected ? 1.5 : 1,
-                      backgroundColor: selected ? colors.selected : colors.solid,
-                    },
-                  ]}
-                >
-                  <View
-                    style={{
-                      width: 40,
-                      height: 40,
-                      borderRadius: 10,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      backgroundColor: selected ? colors.primary : colors.background,
-                    }}
-                  >
-                    <AppIcon name={icon} size={20} color={selected ? colors.onPrimary : colors.primary} />
-                  </View>
-                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                    <Text style={[styles.strong, { color: colors.ink }]}>{t(titleKey)}</Text>
-                    <Text style={[styles.text, styles.muted, { fontSize: 13 }]}>{t(subKey)}</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-          {role === 'supplier' && (
-            <View style={[styles.alertBanner, { backgroundColor: colors.selected }]}>
-              <Text style={[styles.text, { fontSize: 13, color: colors.ink }]}>{t('supplierOnboardHint')}</Text>
-            </View>
-          )}
-        </View>
-      </MotionCard>
-
-      {role === 'buyer' ? (
-        <>
-          <Button icon="login" label={t('signIn')} onPress={onLogin} />
-          <Button icon="addAccount" light label={t('createAccount')} onPress={onRegister} />
-        </>
-      ) : (
-        <Button icon="login" label={t('signIn')} onPress={onLogin} />
-      )}
+      <Button icon="login" label={t('signIn')} onPress={onLogin} />
+      <Button icon="addAccount" light label={t('createAccount')} onPress={onRegister} />
       {onPreview && <TextAction icon="catalog" label={t('uiPreview')} onPress={onPreview} />}
     </ScrollView>
   );

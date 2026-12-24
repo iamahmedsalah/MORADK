@@ -22,45 +22,45 @@ import {
 import { useLocale } from './locale';
 
 const light = {
-  background: '#F6F7F9',
-  surface: '#FFFFFF',
-  raised: '#FFFFFF',
+  background: '#F2F4F7',
+  surface: 'rgba(255, 255, 255, 0.85)',
+  raised: 'rgba(255, 255, 255, 0.71)',
   solid: '#FFFFFF',
   ink: '#0F172A',
-  muted: '#64748B',
-  border: '#E5E7EB',
+  muted: '#475569',
+  border: '#D0D8E4',
   primary: '#2563EB',
   onPrimary: '#FFFFFF',
-  selected: '#EFF6FF',
-  error: '#B91C1C',
+  selected: '#DBEAFE',
+  error: '#A32323',
   errorSurface: '#FEE2E2',
-  good: '#047857',
-  goodSurface: '#ECFDF5',
-  warning: '#92400E',
-  warningSurface: '#FEF3C7',
-  blueLayer: '#F1F5F9',
-  mintLayer: '#ECFDF5',
+  good: '#176346',
+  goodSurface: '#D9F2E8',
+  warning: '#774409',
+  warningSurface: '#FFF0C9',
+  blueLayer: '#D9E9FC',
+  mintLayer: '#D9F2E8',
 };
 
 const dark: typeof light = {
-  background: '#0F141B',
-  surface: '#171E28',
-  raised: '#171E28',
-  solid: '#171E28',
+  background: '#0A0E14',
+  surface: 'rgba(20, 29, 44, 0.89)',
+  raised: 'rgba(20, 29, 44, 0.74)',
+  solid: '#141D2C',
   ink: '#F8FAFC',
-  muted: '#94A3B8',
-  border: '#2A3444',
+  muted: '#A8B9D0',
+  border: '#40506A',
   primary: '#60A5FA',
   onPrimary: '#0A1524',
-  selected: '#1E293B',
-  error: '#FCA5A5',
+  selected: '#233C60',
+  error: '#FDA4A4',
   errorSurface: '#451A1A',
-  good: '#6EE7B7',
-  goodSurface: '#133829',
-  warning: '#FCD34D',
-  warningSurface: '#422D12',
-  blueLayer: '#1E293B',
-  mintLayer: '#133829',
+  good: '#A1E8CE',
+  goodSurface: '#174234',
+  warning: '#FFDB94',
+  warningSurface: '#493619',
+  blueLayer: '#172940',
+  mintLayer: '#164037',
 };
 
 function createStyles(colors: typeof light, direction: 'ltr' | 'rtl', solid: boolean) {
@@ -75,93 +75,89 @@ function createStyles(colors: typeof light, direction: 'ltr' | 'rtl', solid: boo
   } as const;
   return StyleSheet.create({
     screen: { flex: 1, direction, backgroundColor: colors.background },
-    header: {
-      marginHorizontal: 0,
-      marginBottom: 4,
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: 0,
-      borderBottomWidth: 1,
-      borderTopWidth: 0,
-      borderLeftWidth: 0,
-      borderRightWidth: 0,
-    },
-    logo: { width: 30, height: 28 },
+    header: { marginHorizontal: 16, marginBottom: 10, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 22 },
+    logo: { width: 40, height: 34 },
     scroll: { flex: 1, direction },
-    content: { paddingHorizontal: 14, paddingTop: 6, paddingBottom: 96, gap: 10, direction },
+    content: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 32, gap: 12, direction },
     tabBar: {
-      position: 'absolute',
-      bottom: 0,
-      left: 0,
-      right: 0,
-      borderRadius: 0,
-      borderTopWidth: 1,
-      borderLeftWidth: 0,
-      borderRightWidth: 0,
-      borderBottomWidth: 0,
-      boxShadow: solid ? 'none' : '0 -2px 10px rgba(15,23,42,0.06)',
+      marginHorizontal: 12,
+      marginBottom: 12,
+      borderRadius: 24,
+      shadowColor: '#0F172A',
+      shadowOpacity: 0.08,
+      shadowRadius: 20,
+      shadowOffset: { width: 0, height: 6 },
+      elevation: 4,
     },
-    tabs: { direction, flexDirection: 'row', paddingHorizontal: 6, paddingVertical: 4, gap: 2, alignItems: 'stretch' },
+    tabs: {
+      direction,
+      flexDirection: 'row',
+      gap: 4,
+      padding: 6,
+    },
     tabButton: {
-      minHeight: 54,
-      flexGrow: 1,
+      flex: 1,
       minWidth: 0,
       flexDirection: 'column',
       gap: 2,
-      paddingHorizontal: 2,
-      paddingVertical: 6,
-      borderRadius: 10,
+      paddingHorizontal: 4,
+      borderRadius: 16,
       backgroundColor: 'transparent',
       borderWidth: 0,
     },
-    tabText: { fontSize: 11, flexShrink: 0, includeFontPadding: false },
+    tabText: { fontSize: 11 },
     loadingScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
     centerText: { textAlign: 'center' },
     card: {
-      padding: 12,
-      gap: 8,
-      backgroundColor: colors.solid,
+      padding: 16,
+      gap: 10,
+      backgroundColor: solid ? colors.solid : colors.surface,
       borderColor: colors.border,
-      borderWidth: 1,
-      borderRadius: 12,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderRadius: 20,
+      shadowColor: '#0F172A',
+      shadowOpacity: 0.06,
+      shadowRadius: 16,
+      shadowOffset: { width: 0, height: 4 },
+      elevation: 2,
     },
     badge: {
       direction,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 5,
-      paddingHorizontal: 9,
-      paddingVertical: 3,
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 5,
       borderRadius: 999,
       backgroundColor: colors.selected,
       maxWidth: '100%',
       alignSelf: 'flex-start',
     },
     statusCircle: {
-      width: 68,
-      height: 68,
-      borderRadius: 34,
+      width: 76,
+      height: 76,
+      borderRadius: 38,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.selected,
       alignSelf: 'center',
     },
     alertBanner: {
-      padding: 12,
+      padding: 14,
       gap: 6,
-      borderRadius: 10,
+      borderRadius: 16,
       backgroundColor: colors.warningSurface,
     },
     inset: {
-      gap: 4,
-      padding: 10,
-      borderRadius: 10,
-      backgroundColor: colors.background,
+      gap: 6,
+      padding: 12,
+      borderRadius: 14,
+      backgroundColor: colors.solid,
       borderWidth: 1,
       borderColor: colors.border,
     },
-    price: { ...body, fontFamily: 'Cairo_700Bold', fontSize: 22 },
-    feature: { direction, padding: 12, gap: 8, borderRadius: 12, backgroundColor: colors.selected },
+    price: { ...body, fontFamily: 'Cairo_700Bold', fontSize: 26 },
+    feature: { direction, padding: 16, gap: 12, borderRadius: 24, backgroundColor: colors.selected },
     symbol: {
       width: 44,
       height: 44,
@@ -194,20 +190,20 @@ function createStyles(colors: typeof light, direction: 'ltr' | 'rtl', solid: boo
     headerTitle: { flex: 1, minWidth: 0 },
     text: body,
     strong: { ...body, fontFamily: 'Cairo_700Bold' },
-    heading: { ...body, fontFamily: 'Cairo_700Bold', fontSize: 21 },
-    sectionHeading: { ...body, fontFamily: 'Cairo_700Bold', fontSize: 18 },
-    brand: { ...body, fontFamily: 'Cairo_700Bold', fontSize: 18 },
+    heading: { ...body, fontFamily: 'Cairo_700Bold', fontSize: 24 },
+    sectionHeading: { ...body, fontFamily: 'Cairo_700Bold', fontSize: 20 },
+    brand: { ...body, fontFamily: 'Cairo_700Bold', fontSize: 20 },
     muted: { color: colors.muted },
     ltr: { direction: 'ltr', writingDirection: 'ltr', textAlign: 'left' },
     input: {
       ...body,
       // Android EditText uses physical gravity for its left and right values.
       textAlign: Platform.OS === 'android' && direction === 'rtl' ? 'right' : 'left',
-      backgroundColor: colors.solid,
+      backgroundColor: solid ? colors.solid : colors.surface,
       borderColor: colors.border,
       borderWidth: 1,
-      borderRadius: 10,
-      minHeight: 44,
+      borderRadius: 14,
+      minHeight: 48,
       paddingHorizontal: 12,
       paddingVertical: 8,
     },
@@ -219,29 +215,29 @@ function createStyles(colors: typeof light, direction: 'ltr' | 'rtl', solid: boo
       backgroundColor: colors.solid,
       borderColor: colors.border,
       borderWidth: 1,
-      borderRadius: 10,
+      borderRadius: 16,
       padding: 4,
       gap: 4,
     },
     embeddedInput: { backgroundColor: 'transparent', borderWidth: 0, borderColor: 'transparent' },
     button: {
-      minHeight: 44,
+      minHeight: 48,
       flexDirection: 'row',
       direction,
-      gap: 6,
+      gap: 8,
       justifyContent: 'center',
       alignItems: 'center',
-      paddingHorizontal: 14,
+      paddingHorizontal: 12,
       paddingVertical: 6,
-      borderRadius: 10,
+      borderRadius: 16,
       backgroundColor: colors.primary,
     },
     buttonLight: {
-      backgroundColor: colors.solid,
+      backgroundColor: solid ? colors.solid : colors.surface,
       borderColor: colors.border,
-      borderWidth: 1,
+      borderWidth: StyleSheet.hairlineWidth,
     },
-    iconButton: { width: 44, paddingHorizontal: 0, borderRadius: 10 },
+    iconButton: { width: 48, paddingHorizontal: 0, borderRadius: 12 },
     buttonSelected: { backgroundColor: colors.selected, borderColor: colors.primary },
     buttonDisabled: { opacity: 0.55 },
     buttonPressed: { opacity: 0.95 },
@@ -305,20 +301,43 @@ export function useTheme() {
 }
 
 export function Backdrop() {
-  const { target } = useTheme();
-  return <BlurTargetView ref={target} pointerEvents="none" style={StyleSheet.absoluteFill} />;
+  const { colors, target } = useTheme();
+  return (
+    <BlurTargetView ref={target} pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View
+        style={{
+          position: 'absolute',
+          top: -85,
+          right: -72,
+          width: 320,
+          height: 320,
+          borderRadius: 160,
+          backgroundColor: colors.blueLayer,
+        }}
+      />
+      <View
+        style={{
+          position: 'absolute',
+          bottom: -100,
+          left: -125,
+          width: 350,
+          height: 350,
+          borderRadius: 175,
+          backgroundColor: colors.mintLayer,
+        }}
+      />
+    </BlurTargetView>
+  );
 }
 
 export function Glass({
   style,
   children,
   form = false,
-  dockTarget,
 }: {
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
   form?: boolean;
-  dockTarget?: React.RefObject<BlurTarget | null>;
 }) {
   const { colors, dark, solid, target } = useTheme();
   const opaque = solid || (form && dark && Platform.OS === 'android');
@@ -330,13 +349,9 @@ export function Glass({
           borderRadius: 22,
           borderWidth: StyleSheet.hairlineWidth,
           borderColor: colors.border,
+          backgroundColor: opaque ? colors.solid : colors.raised,
         },
         style,
-        {
-          backgroundColor: opaque ? colors.solid : 'transparent',
-          borderColor: opaque ? colors.border : dark ? 'rgba(196,218,255,0.26)' : 'rgba(255,255,255,0.94)',
-          borderWidth: 1,
-        },
       ]}
     >
       {!opaque && (
@@ -344,23 +359,9 @@ export function Glass({
           pointerEvents="none"
           style={StyleSheet.absoluteFill}
           tint={dark ? 'dark' : 'light'}
-          intensity={dockTarget ? 78 : 48}
-          blurReductionFactor={dockTarget ? 2.5 : 4}
-          blurTarget={dockTarget ?? target}
+          intensity={36}
+          blurTarget={target}
           blurMethod="dimezisBlurViewSdk31Plus"
-        />
-      )}
-      {!opaque && (
-        <View
-          pointerEvents="none"
-          style={[
-            StyleSheet.absoluteFill,
-            {
-              backgroundColor: dockTarget ? (dark ? 'rgba(10,21,38,0.68)' : 'rgba(249,252,255,0.59)') : colors.raised,
-              borderTopWidth: 1,
-              borderTopColor: dark ? 'rgba(255,255,255,0.15)' : 'white',
-            },
-          ]}
         />
       )}
       {children}

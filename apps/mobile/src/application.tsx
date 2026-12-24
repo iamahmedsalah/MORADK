@@ -30,19 +30,7 @@ import {
 import { GoogleOnboarding, SignInSecurity } from './sign-in-security';
 import { Supplier } from './supplier';
 import { Backdrop, Glass, useTheme } from './theme';
-import {
-  Button,
-  Copy,
-  Field,
-  InfoBadge,
-  LanguageSettings,
-  ListRow,
-  Loading,
-  PasswordField,
-  Problem,
-  SettingsGroup,
-  TextAction,
-} from './ui';
+import { Button, Copy, Field, InfoBadge, LanguageSettings, Loading, PasswordField, Problem, TextAction } from './ui';
 import { uiPreviewEnabled } from './ui-preview-gate';
 import { BrandMark, Introduction, introductionSeen, saveIntroduction, Welcome } from './welcome';
 
@@ -700,29 +688,7 @@ function Workspace({ reduced }: { reduced: boolean }) {
       );
 
     return (
-      <TabBar
-        tabs={tabs}
-        selected={tab === 'compare' ? 'cart' : tab}
-        label={(id) => t(id === 'catalog' ? 'departments' : id)}
-        onSelect={(next) => {
-          setOpenVoiceOnHome(false);
-          setTab(next);
-        }}
-        shortLabel={(id) =>
-          t(
-            (
-              {
-                home: 'dockHome',
-                cart: 'cart',
-                catalog: 'dockCatalog',
-                orders: 'dockOrders',
-                account: 'dockAccount',
-              } as const
-            )[id],
-          )
-        }
-        scene={tab}
-      >
+      <>
         {tab === 'home' || tab === 'catalog' ? (
           <Catalog
             key={`${tab}:${openVoiceOnHome ? 'voice' : 'browse'}`}
@@ -763,32 +729,26 @@ function Workspace({ reduced }: { reduced: boolean }) {
           <ScreenScroll key="account">
             <AppHeader mode="brand" />
             <BusinessProfile me={me} />
-            <SettingsGroup title={t('settingsBusinessGroup')}>
-              <ListRow icon="map" label={t('addresses')} onPress={() => setAddressBook(true)} />
-            </SettingsGroup>
             <AccountAddressesCard onManage={() => setAddressBook(true)} />
-            <SettingsGroup title={t('settingsPrefsGroup')}>
-              <View style={{ padding: 10 }}>
-                <LanguageSettings />
-              </View>
-              <View style={styles.rule} />
-              <ListRow icon="next" label={t('introReplay')} onPress={() => setReplayIntro(true)} />
-            </SettingsGroup>
-            <SettingsGroup title={t('settingsSecurityGroup')}>
-              <ListRow icon="security" label={t('security')} onPress={() => setSecurity(true)} />
-              {uiPreviewEnabled && (
-                <>
-                  <View style={styles.rule} />
-                  <ListRow icon="catalog" label={t('uiPreview')} onPress={() => router.push('/preview')} />
-                </>
-              )}
-            </SettingsGroup>
-            <View style={[styles.card, { padding: 0, overflow: 'hidden' }]}>
-              <ListRow icon="logout" label={t('signOut')} danger onPress={signOut} />
-            </View>
+            <LanguageSettings />
+            <Button icon="security" light label={t('security')} onPress={() => setSecurity(true)} />
+            {uiPreviewEnabled && (
+              <TextAction icon="catalog" label={t('uiPreview')} onPress={() => router.push('/preview')} />
+            )}
+            <Button icon="next" light label={t('introReplay')} onPress={() => setReplayIntro(true)} />
+            <Button icon="logout" light label={t('signOut')} onPress={signOut} />
           </ScreenScroll>
         )}
-      </TabBar>
+        <TabBar
+          tabs={tabs}
+          selected={tab === 'compare' ? 'cart' : tab}
+          label={(id) => t(id === 'catalog' ? 'departments' : id)}
+          onSelect={(next) => {
+            setOpenVoiceOnHome(false);
+            setTab(next);
+          }}
+        />
+      </>
     );
   }
 
