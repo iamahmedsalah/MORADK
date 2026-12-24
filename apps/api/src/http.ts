@@ -28,6 +28,7 @@ import { Db } from './db.js';
 import { fail } from './errors.js';
 import { GoogleIdentity, googleCapabilities } from './google-identity.js';
 import { Access, Current, Identity, Public, type Actor } from './identity.js';
+import { Media } from './media.js';
 import { openapi } from './openapi.js';
 import { listAuditEvents, operationsSummary } from './operations.js';
 import { Organizations } from './organizations.js';
@@ -106,6 +107,7 @@ export class HttpApi {
     private readonly outbox: Outbox,
     private readonly recommendations: Recommendations,
     private readonly transcription: VoiceTranscription,
+    private readonly media: Media,
   ) {}
 
   @Endpoint(routes.health)
@@ -620,5 +622,36 @@ export class HttpApi {
   retry(@Current() actor: Actor, @Param() raw: unknown, @Body() body: unknown) {
     parse(routes.retry.body, body);
     return this.outbox.retry(actor, parse(routes.retry.params, raw).id as string);
+  }
+
+  @Endpoint(routes.organizationMediaList)
+  organizationMediaList(
+    @Current() actor: Actor,
+    @Query(new QueryValidation(routes.organizationMediaList.query)) filter: z.output<
+      typeof routes.organizationMediaList.query
+    >,
+  ) {
+    return this.media.list(actor, filter.kind);
+  }
+
+  @Endpoint(routes.organizationMediaUpload)
+  organizationMediaUpload(
+    @Req() request: Request,
+    @Current() actor: Actor,
+    @Query(new QueryValidation(routes.organizationMediaUpload.query)) filter: z.output<
+      typeof routes.organizationMediaUpload.query
+    >,
+  ) {
+    return this.media.upload(request, actor, filter.kind);
+  }
+
+  @Endpoint(routes.organizationMediaPrimary)
+  organizationMediaPrimary(@Current() actor: Actor, @Param() raw: unknown) {
+    return this.media.setPrimary(actor, parse(routes.organizationMediaPrimary.params, raw).id as string);
+  }
+
+  @Endpoint(routes.organizationMediaDelete)
+  organizationMediaDelete(@Current() actor: Actor, @Param() raw: unknown) {
+    return this.media.remove(actor, parse(routes.organizationMediaDelete.params, raw).id as string);
   }
 }

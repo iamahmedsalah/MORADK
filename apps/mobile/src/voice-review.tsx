@@ -11,7 +11,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppHeader } from './app-header';
 import { AppIcon } from './icons';
 import { isolate, useLocale } from './locale';
-import { MotionCard, MotionPulse } from './motion';
+import { MotionCard, MotionPulse, MotionVoiceWave } from './motion';
 import { Heading } from './screens';
 import { session } from './session';
 import { useTheme } from './theme';
@@ -22,8 +22,6 @@ import { selectVoiceTarget } from './voice-target';
 import { voiceSeconds } from './voice-wave';
 
 export type VoiceSuggestion = Pick<VoiceSearchLine, 'quantity' | 'unit'>;
-
-const waveHeights = [14, 24, 38, 20, 46, 32, 16, 42, 26, 44, 22, 34, 14];
 
 export function VoiceReview({
   onBack,
@@ -50,6 +48,7 @@ export function VoiceReview({
   const discardClip = useCallback(() => setClip(undefined), []);
   const [mode, setMode] = useState<VoiceTranscriptionMode>('egyptian_arabic');
   const [selectedProvider, setSelectedProvider] = useState<VoiceTranscriptionProvider>();
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const recording = useVoiceRecording(acceptTranscript, setClip);
   const recordingBusy = recording.phase !== 'idle';
   const {
@@ -125,31 +124,22 @@ export function VoiceReview({
       {activeProviderLabel && !lab && (
         <View style={styles.spread}>
           <InfoBadge icon="mic" tone="info" label={activeProviderLabel} />
-          <Copy muted>{t('voiceCaptureHelp', { seconds: number(voiceSeconds) })}</Copy>
+          <TextAction
+            icon="settings"
+            label={t('voiceProviderToggle')}
+            disabled={recordingBusy}
+            onPress={() => setOptionsOpen(!optionsOpen)}
+          />
         </View>
       )}
 
       <MotionCard>
         <View style={[styles.card, layout.heroCard]}>
-          <View style={layout.waveform}>
-            {waveHeights.map((height, index) => (
-              <View
-                key={index}
-                style={[
-                  layout.waveBar,
-                  {
-                    height,
-                    backgroundColor:
-                      recording.phase === 'recording'
-                        ? height > 30
-                          ? colors.primary
-                          : colors.blueLayer
-                        : colors.selected,
-                  },
-                ]}
-              />
-            ))}
-          </View>
+          <MotionVoiceWave
+            active={recording.phase === 'recording'}
+            activeColor={colors.primary}
+            idleColor={colors.selected}
+          />
 
           <MotionPulse active={recording.phase === 'recording'}>
             <Pressable
@@ -172,7 +162,10 @@ export function VoiceReview({
                   void recording.start(target);
                 }
               }}
-              style={[layout.micOuter, { backgroundColor: colors.selected }]}
+              style={[
+                layout.micOuter,
+                { backgroundColor: recording.phase === 'recording' ? colors.errorSurface : colors.selected },
+              ]}
             >
               <View
                 style={[
@@ -180,7 +173,7 @@ export function VoiceReview({
                   { backgroundColor: recording.phase === 'recording' ? colors.error : colors.primary },
                 ]}
               >
-                <AppIcon name={recording.phase === 'recording' ? 'check' : 'mic'} color={colors.onPrimary} size={30} />
+                <AppIcon name={recording.phase === 'recording' ? 'stop' : 'mic'} color={colors.onPrimary} size={28} />
               </View>
             </Pressable>
           </MotionPulse>
@@ -236,7 +229,7 @@ export function VoiceReview({
           ) : (
             <View style={{ width: '100%', gap: 10 }}>
               {isPending && <Loading label={t('voiceLoadingProviders')} />}
-              {providers?.deepgramEnabled && providers.groqEnabled && (
+              {optionsOpen && providers?.deepgramEnabled && providers.groqEnabled && (
                 <View style={styles.row}>
                   <Button
                     label="Deepgram"
@@ -254,7 +247,7 @@ export function VoiceReview({
                   />
                 </View>
               )}
-              {target?.provider === 'deepgram' && (
+              {optionsOpen && target?.provider === 'deepgram' && (
                 <View style={styles.row}>
                   <Button
                     label={t('voiceEgyptianMode')}

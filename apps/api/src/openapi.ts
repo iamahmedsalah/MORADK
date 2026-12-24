@@ -54,6 +54,14 @@ export function openapi(): OpenAPIObject {
           content: { [route.audioBody]: { schema: { type: 'string', format: 'binary' } } },
         },
       }),
+      ...(route.binaryBody && {
+        requestBody: {
+          required: true,
+          content: Object.fromEntries(
+            route.binaryBody.map((mime) => [mime, { schema: { type: 'string', format: 'binary' } }]),
+          ),
+        },
+      }),
       responses: {
         [route.status ?? 200]: {
           description: 'Success',

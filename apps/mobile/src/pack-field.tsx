@@ -2,8 +2,9 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { AppIcon } from './icons';
 import { useLocale } from './locale';
+import { MotionCounter } from './motion';
 import { packSteps } from './pack-steps';
-import { useTheme } from './theme';
+import { Glass, useTheme } from './theme';
 import { wholeNumber } from './ui';
 
 export function PackField({
@@ -13,6 +14,7 @@ export function PackField({
   minimum,
   increment,
   change,
+  onRemove,
 }: {
   value: string;
   unit: string;
@@ -20,56 +22,58 @@ export function PackField({
   minimum?: number;
   increment?: number;
   change: (value: string) => void;
+  onRemove?: () => void;
 }) {
   const { t, direction } = useLocale();
   const { colors, styles } = useTheme();
-  const { minus, plus } = packSteps(wholeNumber(value, 99999), minimum, increment);
-  const minusDisabled = busy || minus === undefined;
+  const current = wholeNumber(value, 99999);
+  const { minus, plus } = packSteps(current, minimum, increment);
+  const showRemove = Boolean(onRemove) && (minus === undefined || (current !== undefined && current <= (minimum ?? 1)));
+  const minusDisabled = busy || (!showRemove && minus === undefined);
   const plusDisabled = busy || plus === undefined;
 
   return (
-    <View
-      style={[
-        layout.stepper,
-        {
-          direction,
-          backgroundColor: colors.background,
-          borderColor: colors.border,
-        },
-      ]}
-    >
+    <Glass style={[layout.stepper, { direction }]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t('packLess')}
+        accessibilityLabel={t(showRemove ? 'removeLine' : 'packLess')}
         accessibilityState={{ disabled: minusDisabled }}
         disabled={minusDisabled}
         onPress={() => {
-          if (minus !== undefined) change(String(minus));
+          if (showRemove && onRemove) {
+            onRemove();
+          } else if (minus !== undefined) {
+            change(String(minus));
+          }
         }}
         style={({ pressed }) => [
           layout.stepBtn,
-          { backgroundColor: colors.solid, borderColor: colors.border, borderWidth: 1 },
+          showRemove
+            ? { backgroundColor: colors.errorSurface, borderColor: 'transparent' }
+            : { backgroundColor: colors.solid, borderColor: colors.hairline, borderWidth: 1 },
           pressed && !minusDisabled && { opacity: 0.85 },
           minusDisabled && { opacity: 0.45 },
         ]}
       >
-        <AppIcon name="minus" size={16} color={colors.ink} />
+        <AppIcon name={showRemove ? 'delete' : 'minus'} size={16} color={showRemove ? colors.error : colors.ink} />
       </Pressable>
 
-      <View style={[layout.centerGroup, { direction }]}>
-        <TextInput
-          accessibilityLabel={t('packQuantity', { unit })}
-          keyboardType="number-pad"
-          value={value}
-          onChangeText={change}
-          editable={!busy}
-          maxLength={5}
-          style={[styles.strong, styles.ltr, layout.valueInput, { color: colors.ink }]}
-        />
-        <Text numberOfLines={1} style={[styles.text, layout.unitLabel, { color: colors.muted }]}>
-          {unit}
-        </Text>
-      </View>
+      <MotionCounter value={value}>
+        <View style={[layout.centerGroup, { direction }]}>
+          <TextInput
+            accessibilityLabel={t('packQuantity', { unit })}
+            keyboardType="number-pad"
+            value={value}
+            onChangeText={change}
+            editable={!busy}
+            maxLength={5}
+            style={[styles.strong, styles.ltr, layout.valueInput, { color: colors.ink }]}
+          />
+          <Text numberOfLines={1} style={[styles.text, layout.unitLabel, { color: colors.muted }]}>
+            {unit}
+          </Text>
+        </View>
+      </MotionCounter>
 
       <Pressable
         accessibilityRole="button"
@@ -88,7 +92,7 @@ export function PackField({
       >
         <AppIcon name="plus" size={16} color={colors.onPrimary} />
       </Pressable>
-    </View>
+    </Glass>
   );
 }
 
@@ -97,16 +101,15 @@ const layout = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    minHeight: 46,
-    padding: 4,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 8,
+    minHeight: 44,
+    padding: 3,
+    borderRadius: 999,
+    gap: 6,
   },
   stepBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 11,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -116,17 +119,18 @@ const layout = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
-    minWidth: 0,
+    minWidth: 56,
   },
   valueInput: {
-    minWidth: 34,
+    minWidth: 32,
     paddingHorizontal: 4,
     paddingVertical: 2,
     textAlign: 'center',
     fontSize: 15,
+    fontVariant: ['tabular-nums'],
   },
   unitLabel: {
-    fontSize: 13,
+    fontSize: 12,
     flexShrink: 1,
   },
 });

@@ -107,9 +107,9 @@ export function TabBar<T extends IconName>({
   label,
   onSelect,
 }: {
-  children: ReactNode;
+  children?: ReactNode;
   scene?: string;
-  shortLabel: (tab: T) => string;
+  shortLabel?: (tab: T) => string;
   tabs: readonly T[];
   selected: T;
   label: (tab: T) => string;
@@ -120,6 +120,27 @@ export function TabBar<T extends IconName>({
   const target = useRef<ComponentRef<typeof BlurTargetView>>(null);
   const reduced = useReducedMotion();
   const [height, setHeight] = useState(80);
+  const dock = (
+    <View style={styles.tabBar} onLayout={(e) => setHeight(Math.ceil(e.nativeEvent.layout.height))}>
+      <Glass dock dockTarget={children ? target : undefined}>
+        <View style={styles.tabs} accessibilityRole="tablist">
+          {tabs.map((tab) => (
+            <Button
+              key={tab}
+              tab
+              light
+              icon={tab}
+              accessibilityLabel={label(tab)}
+              label={shortLabel ? shortLabel(tab) : label(tab)}
+              selected={selected === tab}
+              onPress={() => onSelect(tab)}
+            />
+          ))}
+        </View>
+      </Glass>
+    </View>
+  );
+  if (!children) return dock;
   return (
     <>
       <BlurTargetView ref={target} style={{ flex: 1 }}>
@@ -129,24 +150,7 @@ export function TabBar<T extends IconName>({
           </MotionScene>
         </DockInset.Provider>
       </BlurTargetView>
-      <View style={styles.tabBar} onLayout={(e) => setHeight(Math.ceil(e.nativeEvent.layout.height))}>
-        <Glass dockTarget={target} style={{ borderRadius: 28 }}>
-          <View style={styles.tabs} accessibilityRole="tablist">
-            {tabs.map((tab) => (
-              <Button
-                key={tab}
-                tab
-                light
-                icon={tab}
-                accessibilityLabel={label(tab)}
-                label={shortLabel(tab)}
-                selected={selected === tab}
-                onPress={() => onSelect(tab)}
-              />
-            ))}
-          </View>
-        </Glass>
-      </View>
+      {dock}
     </>
   );
 }

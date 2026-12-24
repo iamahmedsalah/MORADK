@@ -18,6 +18,8 @@ export type VoiceTranscriptionResult = Json<operations['voiceTranscription']['re
 export type Address = Json<operations['addAddress']['responses'][201]>;
 export type Business = Json<operations['approve']['responses'][200]>;
 export type Job = Json<operations['jobs']['responses'][200]>['items'][number];
+export type OrganizationMediaItem = Json<operations['organizationMediaList']['responses'][200]>['items'][number];
+export type OrganizationMediaKind = OrganizationMediaItem['kind'];
 export type Credentials = NonNullable<operations['login']['requestBody']>['content']['application/json'];
 type Tokens = Json<operations['login']['responses'][200]>;
 type GoogleLogin = NonNullable<operations['googleLogin']['requestBody']>['content']['application/json'];
@@ -143,6 +145,22 @@ export function createSession(baseUrl: string, storage?: TokenStorage) {
         }),
       );
     },
+    async uploadOrganizationMedia(
+      bytes: ArrayBuffer,
+      contentType: OrganizationMediaItem['contentType'],
+      kind: OrganizationMediaKind = 'document',
+      signal?: AbortSignal,
+    ) {
+      return expectData(
+        await api.POST('/organizations/current/media', {
+          signal,
+          params: { query: { kind } },
+          headers: { 'Content-Type': contentType },
+          body: bytes as unknown as string,
+          bodySerializer: () => bytes,
+        }),
+      );
+    },
     restore: refresh,
     login: (body: Credentials) => start(async () => expectData(await publicApi.POST('/auth/login', { body }))),
     googleLogin: (body: GoogleLogin) =>
@@ -237,6 +255,12 @@ const messages: Record<string, string> = {
   INVALID_PRICE_TIERS: 'ابدأ الشرائح بالحد الأدنى واضبطها وفق زيادة الطلب.',
   REASON_REQUIRED: 'أدخل سبب القرار.',
   JOB_NOT_RETRYABLE: 'تغيّرت حالة المهمة. حدّث القائمة.',
+  MEDIA_EMPTY: 'اختر صورة صالحة قبل الرفع.',
+  MEDIA_INVALID: 'تعذر قراءة الصورة. جرّب صورة أخرى بصيغة JPG أو PNG.',
+  MEDIA_TOO_LARGE: 'حجم الصورة أكبر من الحد المسموح (2 ميجابايت).',
+  MEDIA_TYPE_UNSUPPORTED: 'صيغة الصورة غير مدعومة. استخدم JPG أو PNG أو WebP.',
+  MEDIA_LIMIT_REACHED: 'وصلت للحد الأقصى للصور المسموح به.',
+  MEDIA_NOT_FOUND: 'الصورة غير موجودة أو تم حذفها.',
 };
 
 export function errorMessage(error: unknown) {

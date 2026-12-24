@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { BusinessProfile } from './business';
+import { MediaUploadSection } from './image-upload';
 import { isolate, useLocale } from './locale';
 import { Pages } from './purchase';
 import { Heading, OrderBadge, Result, ScreenScroll, StateCard, TabBar, useAction } from './screens';
@@ -53,9 +54,10 @@ export function Supplier({ me, onSignOut }: { me: Me; onSignOut: () => void }) {
         {tab === 'account' && (
           <>
             <BusinessProfile me={me} />
-            <StateCard title={t('warehouseDocuments')} text={t('featurePlanned')} icon="business">
-              {uiPreviewEnabled && <TextAction label={t('uiPreview')} onPress={() => router.push('/preview')} />}
-            </StateCard>
+            <MediaUploadSection title={t('warehouseDocuments')} kind="document" />
+            {uiPreviewEnabled && (
+              <TextAction icon="grid" label={t('uiPreview')} onPress={() => router.push('/preview')} />
+            )}
             <LanguageSettings />
             <TextAction icon="logout" label={t('signOut')} onPress={onSignOut} />
           </>

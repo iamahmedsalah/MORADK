@@ -26,6 +26,9 @@ const detailsByAction = {
   'catalog.variant_merged': z.object({ targetVariantId: identifier, reason: z.string().max(240) }),
   'identity.google_linked': empty,
   'identity.google_unlinked': empty,
+  'media.uploaded': z.object({ kind: z.enum(['document', 'product', 'avatar']), sizeBytes: amount }),
+  'media.primary_changed': z.object({ kind: z.enum(['document', 'product', 'avatar']) }),
+  'media.deleted': z.object({ kind: z.enum(['document', 'product', 'avatar']) }),
   'offer.created': offer.extend({
     variantId: identifier,
     saleUnit: z.string().max(16),

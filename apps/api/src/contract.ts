@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { strategyNames, strategyUnavailableReasons } from './basket-strategies.js';
 import type { Role } from './identity.js';
+import { mediaKinds, mediaTypes } from './media.js';
 import { maxSalePacks } from './pricing.js';
 import { voiceMode, voiceProvider } from './voice-providers.js';
 import { maxVoiceCandidates, maxVoiceLines, voiceUnits } from './voice-search.js';
@@ -377,6 +378,7 @@ export type Route = {
   access?: Role | readonly Role[] | 'authenticated';
   body?: z.ZodType;
   audioBody?: typeof voiceAudioType;
+  binaryBody?: readonly string[];
   params?: z.ZodObject;
   query?: z.ZodObject;
   headers?: z.ZodObject;
@@ -394,6 +396,17 @@ const offerId = object({ offerId: uuid });
 const list = object(pagination);
 const reason = text(240);
 export const errorSchema = object({ code: z.string(), details: z.record(z.string(), z.unknown()).optional() });
+
+const mediaKind = z.enum(mediaKinds);
+const mediaItem = object({
+  id: uuid,
+  kind: mediaKind,
+  contentType: z.enum(mediaTypes),
+  sizeBytes: integer(1, 2097152),
+  isPrimary: z.boolean(),
+  dataUrl: z.string(),
+  createdAt: instant,
+});
 
 export const routes = {
   health: { method: 'get', path: '/health', title: 'Check database readiness', response: success },
@@ -1111,6 +1124,40 @@ export const routes = {
     access: admin,
     params: id,
     body: empty,
+    response: success,
+  },
+  organizationMediaList: {
+    method: 'get',
+    path: '/organizations/current/media',
+    title: 'List uploaded images and documents for the active organization',
+    access: 'authenticated',
+    query: object({ kind: mediaKind.optional() }),
+    response: object({ items: z.array(mediaItem) }),
+  },
+  organizationMediaUpload: {
+    method: 'post',
+    path: '/organizations/current/media',
+    title: 'Upload an image or document for the active organization',
+    access: 'authenticated',
+    status: 201,
+    query: object({ kind: mediaKind.default('document') }),
+    binaryBody: mediaTypes,
+    response: mediaItem,
+  },
+  organizationMediaPrimary: {
+    method: 'put',
+    path: '/organizations/current/media/{id}/primary',
+    title: 'Mark an uploaded organization image as primary',
+    access: 'authenticated',
+    params: id,
+    response: mediaItem,
+  },
+  organizationMediaDelete: {
+    method: 'delete',
+    path: '/organizations/current/media/{id}',
+    title: 'Delete an uploaded organization image',
+    access: 'authenticated',
+    params: id,
     response: success,
   },
 } satisfies Record<string, Route>;

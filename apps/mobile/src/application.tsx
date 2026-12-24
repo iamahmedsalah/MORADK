@@ -13,6 +13,7 @@ import { AccountAction } from './account-action';
 import { AppHeader } from './app-header';
 import { AccountAddressesCard, Addresses, BusinessProfile } from './business';
 import { googleAvailable, googleProof, type GoogleProof } from './google';
+import { MediaUploadSection } from './image-upload';
 import { LanguageTransition } from './language-transition';
 import { isolate, useLocale } from './locale';
 import { MotionScene, useReducedMotion } from './motion';
@@ -730,6 +731,7 @@ function Workspace({ reduced }: { reduced: boolean }) {
             <AppHeader mode="brand" />
             <BusinessProfile me={me} />
             <AccountAddressesCard onManage={() => setAddressBook(true)} />
+            <MediaUploadSection kind="document" />
             <LanguageSettings />
             <Button icon="security" light label={t('security')} onPress={() => setSecurity(true)} />
             {uiPreviewEnabled && (

@@ -23,8 +23,13 @@ import { useLocale } from './locale';
 
 const light = {
   background: '#F2F4F7',
-  surface: 'rgba(255, 255, 255, 0.85)',
-  raised: 'rgba(255, 255, 255, 0.71)',
+  surface: 'rgba(255, 255, 255, 0.72)',
+  elevated: 'rgba(255, 255, 255, 0.88)',
+  raised: 'rgba(255, 255, 255, 0.72)',
+  dock: 'rgba(255, 255, 255, 0.70)',
+  dockActive: 'rgba(255, 255, 255, 0.95)',
+  dockBorder: 'rgba(255, 255, 255, 0.78)',
+  hairline: 'rgba(15, 23, 42, 0.08)',
   solid: '#FFFFFF',
   ink: '#0F172A',
   muted: '#475569',
@@ -44,8 +49,13 @@ const light = {
 
 const dark: typeof light = {
   background: '#0A0E14',
-  surface: 'rgba(20, 29, 44, 0.89)',
-  raised: 'rgba(20, 29, 44, 0.74)',
+  surface: 'rgba(17, 24, 39, 0.64)',
+  elevated: 'rgba(20, 29, 44, 0.86)',
+  raised: 'rgba(17, 24, 39, 0.68)',
+  dock: 'rgba(17, 24, 39, 0.68)',
+  dockActive: 'rgba(255, 255, 255, 0.12)',
+  dockBorder: 'rgba(255, 255, 255, 0.14)',
+  hairline: 'rgba(255, 255, 255, 0.09)',
   solid: '#141D2C',
   ink: '#F8FAFC',
   muted: '#A8B9D0',
@@ -80,43 +90,48 @@ function createStyles(colors: typeof light, direction: 'ltr' | 'rtl', solid: boo
     scroll: { flex: 1, direction },
     content: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 32, gap: 12, direction },
     tabBar: {
-      marginHorizontal: 12,
-      marginBottom: 12,
-      borderRadius: 24,
+      position: 'absolute',
+      left: 14,
+      right: 14,
+      bottom: 12,
+      borderRadius: 999,
       shadowColor: '#0F172A',
-      shadowOpacity: 0.08,
-      shadowRadius: 20,
-      shadowOffset: { width: 0, height: 6 },
-      elevation: 4,
+      shadowOpacity: 0.12,
+      shadowRadius: 24,
+      shadowOffset: { width: 0, height: 10 },
+      elevation: 6,
     },
     tabs: {
       direction,
       flexDirection: 'row',
-      gap: 4,
-      padding: 6,
+      gap: 2,
+      padding: 5,
     },
     tabButton: {
       flex: 1,
       minWidth: 0,
+      minHeight: 52,
       flexDirection: 'column',
       gap: 2,
       paddingHorizontal: 4,
-      borderRadius: 16,
+      paddingVertical: 6,
+      borderRadius: 999,
       backgroundColor: 'transparent',
-      borderWidth: 0,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: 'transparent',
     },
     tabText: { fontSize: 11 },
     loadingScreen: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 24 },
     centerText: { textAlign: 'center' },
     card: {
-      padding: 16,
+      padding: 14,
       gap: 10,
       backgroundColor: solid ? colors.solid : colors.surface,
-      borderColor: colors.border,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: solid ? colors.border : colors.hairline,
+      borderWidth: 1,
       borderRadius: 20,
       shadowColor: '#0F172A',
-      shadowOpacity: 0.06,
+      shadowOpacity: 0.05,
       shadowRadius: 16,
       shadowOffset: { width: 0, height: 4 },
       elevation: 2,
@@ -334,22 +349,31 @@ export function Glass({
   style,
   children,
   form = false,
+  elevated = false,
+  dock = false,
+  dockTarget,
 }: {
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
   form?: boolean;
+  elevated?: boolean;
+  dock?: boolean;
+  dockTarget?: React.RefObject<BlurTarget | null>;
 }) {
   const { colors, dark, solid, target } = useTheme();
   const opaque = solid || (form && dark && Platform.OS === 'android');
+  const backgroundColor = opaque ? colors.solid : dock ? colors.dock : elevated ? colors.elevated : colors.raised;
+  const borderColor = opaque ? colors.border : dock ? colors.dockBorder : colors.hairline;
+  const intensity = dock ? 44 : elevated ? 36 : 28;
   return (
     <View
       style={[
         {
           overflow: 'hidden',
-          borderRadius: 22,
-          borderWidth: StyleSheet.hairlineWidth,
-          borderColor: colors.border,
-          backgroundColor: opaque ? colors.solid : colors.raised,
+          borderRadius: dock ? 999 : 22,
+          borderWidth: 1,
+          borderColor,
+          backgroundColor,
         },
         style,
       ]}
@@ -359,8 +383,8 @@ export function Glass({
           pointerEvents="none"
           style={StyleSheet.absoluteFill}
           tint={dark ? 'dark' : 'light'}
-          intensity={36}
-          blurTarget={target}
+          intensity={intensity}
+          blurTarget={dockTarget ?? target}
           blurMethod="dimezisBlurViewSdk31Plus"
         />
       )}

@@ -3,11 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { AppIcon } from './icons';
+import { AppIcon, type IconName } from './icons';
 import { isolate, useLocale } from './locale';
 import { Heading, Result } from './screens';
 import { session } from './session';
-import { useTheme } from './theme';
+import { Glass, useTheme } from './theme';
 import { Button, Copy, InfoBadge } from './ui';
 
 export const recommendationReasons = {
@@ -22,13 +22,17 @@ export function CatalogSearchBar({
   onChangeText,
   onSearch,
   onVoice,
+  onFilter,
+  filterCount = 0,
 }: {
   value: string;
   onChangeText: (value: string) => void;
   onSearch: () => void;
   onVoice: () => void;
+  onFilter?: () => void;
+  filterCount?: number;
 }) {
-  const { t, direction } = useLocale();
+  const { t, direction, number } = useLocale();
   const { colors, styles } = useTheme();
   const [focused, setFocused] = useState(false);
 
@@ -38,13 +42,13 @@ export function CatalogSearchBar({
   }
 
   return (
-    <View
+    <Glass
+      elevated
       style={[
         layout.searchBar,
         {
           direction,
-          backgroundColor: colors.solid,
-          borderColor: focused ? colors.primary : colors.border,
+          borderColor: focused ? colors.primary : colors.hairline,
         },
       ]}
     >
@@ -73,6 +77,26 @@ export function CatalogSearchBar({
           { textAlign: Platform.OS === 'android' && direction === 'rtl' ? 'right' : 'left' },
         ]}
       />
+      {onFilter && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('searchFilters')}
+          onPress={() => {
+            Keyboard.dismiss();
+            onFilter();
+          }}
+          style={({ pressed }) => [
+            layout.filterBtn,
+            { backgroundColor: filterCount > 0 ? colors.selected : 'transparent' },
+            pressed && { opacity: 0.8 },
+          ]}
+        >
+          <AppIcon name="filter" size={17} color={filterCount > 0 ? colors.primary : colors.muted} />
+          {filterCount > 0 && (
+            <Text style={[styles.strong, { fontSize: 11, color: colors.primary }]}>{number(filterCount)}</Text>
+          )}
+        </Pressable>
+      )}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('voiceSearch')}
@@ -82,14 +106,88 @@ export function CatalogSearchBar({
         }}
         style={({ pressed }) => [
           layout.voicePill,
-          { direction, backgroundColor: colors.selected },
-          pressed && { opacity: 0.85 },
+          { direction, backgroundColor: colors.primary },
+          pressed && { opacity: 0.88 },
         ]}
       >
-        <AppIcon name="mic" size={16} color={colors.primary} />
-        <Text style={[styles.strong, { fontSize: 13, color: colors.primary }]}>{t('voiceChip')}</Text>
+        <AppIcon name="mic" size={15} color={colors.onPrimary} />
+        <Text style={[styles.strong, { fontSize: 12, color: colors.onPrimary }]}>{t('voiceChip')}</Text>
       </Pressable>
-    </View>
+    </Glass>
+  );
+}
+
+export function QuickActionsStrip({
+  onDepartments,
+  onVoice,
+  onCart,
+  onOffers,
+}: {
+  onDepartments: () => void;
+  onVoice: () => void;
+  onCart?: () => void;
+  onOffers: () => void;
+}) {
+  const { t, direction } = useLocale();
+  const { colors, styles } = useTheme();
+  const items: { key: string; icon: IconName; label: string; bg: string; fg: string; onPress: () => void }[] = [
+    {
+      key: 'departments',
+      icon: 'grid',
+      label: t('quickDepartments'),
+      bg: colors.blueLayer,
+      fg: colors.primary,
+      onPress: onDepartments,
+    },
+    {
+      key: 'offers',
+      icon: 'offer',
+      label: t('quickOffers'),
+      bg: colors.mintLayer,
+      fg: colors.good,
+      onPress: onOffers,
+    },
+    {
+      key: 'voice',
+      icon: 'mic',
+      label: t('quickVoice'),
+      bg: colors.warningSurface,
+      fg: colors.warning,
+      onPress: onVoice,
+    },
+    ...(onCart
+      ? [
+          {
+            key: 'cart',
+            icon: 'cart' as IconName,
+            label: t('quickCart'),
+            bg: colors.selected,
+            fg: colors.primary,
+            onPress: onCart,
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <Glass style={[layout.quickStrip, { direction }]}>
+      {items.map((item) => (
+        <Pressable
+          key={item.key}
+          accessibilityRole="button"
+          accessibilityLabel={item.label}
+          onPress={item.onPress}
+          style={({ pressed }) => [layout.quickTile, pressed && { opacity: 0.82 }]}
+        >
+          <View style={[layout.quickIconBox, { backgroundColor: item.bg }]}>
+            <AppIcon name={item.icon} size={20} color={item.fg} />
+          </View>
+          <Text numberOfLines={1} style={[styles.strong, { fontSize: 11, color: colors.ink }]}>
+            {item.label}
+          </Text>
+        </Pressable>
+      ))}
+    </Glass>
   );
 }
 
@@ -177,21 +275,27 @@ export function DepartmentTiles({
   categories: readonly { id: string; name: string; nameEn: string | null }[];
   onSelect: (id: string) => void;
 }) {
-  const { language } = useLocale();
+  const { language, direction } = useLocale();
   const { colors, styles } = useTheme();
   return (
-    <View style={styles.productGrid}>
-      {categories.map((category) => (
+    <View style={[layout.deptGrid, { direction }]}>
+      {categories.map((category, index) => (
         <Pressable
           key={category.id}
           accessibilityRole="button"
           onPress={() => onSelect(category.id)}
-          style={({ pressed }) => [styles.card, styles.productTile, layout.deptTile, pressed && { opacity: 0.88 }]}
+          style={({ pressed }) => [styles.card, layout.deptTile3Col, pressed && { opacity: 0.86 }]}
         >
-          <View style={[layout.deptIcon, { backgroundColor: colors.blueLayer }]}>
-            <AppIcon name="catalog" size={22} color={colors.primary} />
+          <View style={[layout.deptIcon, { backgroundColor: index % 2 === 0 ? colors.blueLayer : colors.mintLayer }]}>
+            <AppIcon
+              name={index % 2 === 0 ? 'pack' : 'catalog'}
+              size={22}
+              color={index % 2 === 0 ? colors.primary : colors.good}
+            />
           </View>
-          <Copy strong>{language === 'en' ? (category.nameEn ?? category.name) : category.name}</Copy>
+          <Text numberOfLines={2} style={[styles.strong, styles.centerText, { fontSize: 12, lineHeight: 17 }]}>
+            {language === 'en' ? (category.nameEn ?? category.name) : category.name}
+          </Text>
         </Pressable>
       ))}
     </View>
@@ -325,7 +429,8 @@ export function ProductCollections({
   productId?: string;
   onProduct: (item: CatalogSearchProduct) => void;
 }) {
-  const { t } = useLocale();
+  const { t, language, direction, amount, unit } = useLocale();
+  const { styles, colors } = useTheme();
   const result = useQuery({
     queryKey: ['catalog-recommendations', addressId, productId],
     staleTime: 30000,
@@ -342,11 +447,40 @@ export function ProductCollections({
     <>
       <Heading section title={t(productId ? 'productIdeas' : 'popularInArea')} />
       <Result result={result} cached={!!result.data}>
-        <View style={layout.cardStack}>
-          {result.data?.items.map((product) => (
-            <CatalogTile key={product.id} product={product} reason={product.reason} select={() => onProduct(product)} />
-          ))}
-        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={[layout.recShelf, { direction }]}
+        >
+          {result.data?.items.map((product) => {
+            const offer = product.offer;
+            const packUnit = offer ? unit(offer.saleUnit) : undefined;
+            return (
+              <Pressable
+                key={product.id}
+                accessibilityRole="button"
+                onPress={() => onProduct(product)}
+                style={({ pressed }) => [styles.card, layout.recCard, pressed && { opacity: 0.9 }]}
+              >
+                <ProductArtwork image={product.image} packLabel={packUnit} />
+                {product.reason && (
+                  <InfoBadge icon="offer" tone="good" label={t(recommendationReasons[product.reason])} />
+                )}
+                <Text numberOfLines={2} style={[styles.strong, { fontSize: 13, lineHeight: 19 }]}>
+                  {language === 'en' ? (product.nameEn ?? product.name) : product.name}
+                </Text>
+                <View style={[styles.spread, { direction, marginTop: 'auto', flexWrap: 'nowrap' }]}>
+                  <Text style={[styles.strong, { fontSize: 15, color: colors.ink, flexShrink: 1 }]}>
+                    {offer ? isolate(amount(offer.unitPriceMinor)) : t('showOffers')}
+                  </Text>
+                  <View style={[layout.miniAdd, { backgroundColor: colors.primary }]}>
+                    <AppIcon name="plus" size={16} color={colors.onPrimary} />
+                  </View>
+                </View>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
       </Result>
     </>
   );
@@ -357,8 +491,7 @@ const layout = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     minHeight: 48,
-    borderRadius: 16,
-    borderWidth: 1,
+    borderRadius: 999,
     paddingHorizontal: 8,
     gap: 6,
   },
@@ -374,14 +507,74 @@ const layout = StyleSheet.create({
     paddingVertical: 8,
     fontSize: 15,
   },
+  filterBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    minHeight: 34,
+    borderRadius: 999,
+  },
   voicePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
     paddingVertical: 7,
-    paddingHorizontal: 10,
-    borderRadius: 12,
+    paddingHorizontal: 12,
+    borderRadius: 999,
     minHeight: 36,
+  },
+  quickStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-around',
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderRadius: 22,
+    gap: 6,
+  },
+  quickTile: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 5,
+  },
+  quickIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deptGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  deptTile3Col: {
+    flexBasis: '31%',
+    flexGrow: 1,
+    minWidth: 96,
+    alignItems: 'center',
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    gap: 6,
+  },
+  recShelf: {
+    flexDirection: 'row',
+    gap: 10,
+    paddingVertical: 2,
+  },
+  recCard: {
+    width: 174,
+    padding: 12,
+    gap: 8,
+  },
+  miniAdd: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   chipRow: {
     flexDirection: 'row',

@@ -4,10 +4,11 @@ import { useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 
 import { AppHeader } from './app-header';
+import { AppIcon } from './icons';
 import { isolate, useLocale } from './locale';
 import { Heading, Result, StateCard, useAction } from './screens';
 import { session } from './session';
-import { useTheme } from './theme';
+import { Glass, useTheme } from './theme';
 import { Button, Copy, Field, InfoBadge, Problem, TextAction, westernDigits } from './ui';
 
 const { api } = session;
@@ -21,17 +22,22 @@ export function useAddresses() {
 
 export function BusinessProfile({ me }: { me: Me }) {
   const { t } = useLocale();
-  const { styles } = useTheme();
+  const { styles, colors } = useTheme();
   const query = useQuery({
     queryKey: ['business-profile'],
     queryFn: async ({ signal }) => expectData(await api.GET('/organizations/current/profile', { signal })),
   });
   const [editing, setEditing] = useState(false);
   return (
-    <View style={styles.card}>
+    <Glass elevated style={styles.card}>
       <View style={styles.spread}>
-        <View style={{ flexShrink: 1, gap: 2 }}>
-          <Heading section title={query.data?.name ?? me.organizationName} subtitle={me.userName} />
+        <View style={[styles.row, { flex: 1, flexWrap: 'nowrap', gap: 10 }]}>
+          <View style={[styles.symbol, { borderRadius: 22 }]}>
+            <AppIcon name="account" size={20} color={colors.primary} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+            <Heading section title={query.data?.name ?? me.organizationName} subtitle={me.userName} />
+          </View>
         </View>
         {me.approval === 'approved' && <InfoBadge icon="check" tone="good" label={t('approvedBusiness')} />}
       </View>
@@ -62,7 +68,7 @@ export function BusinessProfile({ me }: { me: Me }) {
             </>
           ))}
       </Result>
-    </View>
+    </Glass>
   );
 }
 
@@ -73,7 +79,7 @@ export function AccountAddressesCard({ onManage }: { onManage: () => void }) {
   const list = query.data ?? [];
 
   return (
-    <View style={styles.card}>
+    <Glass style={styles.card}>
       <View style={styles.spread}>
         <Heading section title={t('addresses')} />
         <TextAction icon="map" label={t('manageAddresses')} onPress={onManage} />
@@ -99,7 +105,7 @@ export function AccountAddressesCard({ onManage }: { onManage: () => void }) {
           ))
         )}
       </Result>
-    </View>
+    </Glass>
   );
 }
 

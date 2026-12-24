@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Easing, StyleSheet } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 
 export function useReducedMotion() {
   const [reduced, setReduced] = useState(true);
@@ -228,4 +228,112 @@ export function MotionShimmer({ children }: { children: ReactNode }) {
   return <Animated.View style={{ opacity: phase }}>{children}</Animated.View>;
 }
 
-const styles = StyleSheet.create({ scene: { flex: 1 } });
+export function MotionCounter({ value, children }: { value: string | number; children: ReactNode }) {
+  const reduced = useReducedMotion();
+  const [pop] = useState(() => new Animated.Value(1));
+  const previous = useRef(value);
+
+  useEffect(() => {
+    const changed = previous.current !== value;
+    previous.current = value;
+    if (reduced || !changed) return;
+    pop.setValue(0);
+    const anim = Animated.timing(pop, {
+      toValue: 1,
+      duration: 180,
+      easing: Easing.out((v) => Easing.cubic(v)),
+      useNativeDriver: true,
+      isInteraction: false,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [pop, reduced, value]);
+
+  return (
+    <Animated.View
+      style={{
+        opacity: pop.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }),
+        transform: [{ scale: pop.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.92, 1.12, 1] }) }],
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+const waveSeeds = [0.35, 0.6, 0.9, 0.5, 1, 0.72, 0.42, 0.94, 0.64, 0.88, 0.48, 0.74, 0.36];
+
+export function MotionVoiceWave({
+  active,
+  activeColor,
+  idleColor,
+}: {
+  active: boolean;
+  activeColor: string;
+  idleColor: string;
+}) {
+  const reduced = useReducedMotion();
+  const [bars] = useState(() => waveSeeds.map((seed) => new Animated.Value(seed)));
+
+  useEffect(() => {
+    if (reduced || !active) {
+      bars.forEach((bar, i) => bar.setValue(waveSeeds[i] ?? 0.4));
+      return;
+    }
+    const loops = bars.map((bar, index) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(bar, {
+            toValue: 1,
+            duration: 320 + (index % 4) * 95,
+            easing: Easing.inOut((v) => Easing.sin(v)),
+            useNativeDriver: true,
+            isInteraction: false,
+          }),
+          Animated.timing(bar, {
+            toValue: 0.24,
+            duration: 320 + (index % 3) * 110,
+            easing: Easing.inOut((v) => Easing.sin(v)),
+            useNativeDriver: true,
+            isInteraction: false,
+          }),
+        ]),
+      ),
+    );
+    loops.forEach((loop) => loop.start());
+    return () => loops.forEach((loop) => loop.stop());
+  }, [active, bars, reduced]);
+
+  return (
+    <View style={styles.waveRow} accessible={false}>
+      {bars.map((bar, index) => (
+        <Animated.View
+          key={index}
+          style={[
+            styles.waveBar,
+            {
+              backgroundColor: active ? activeColor : idleColor,
+              transform: [{ scaleY: bar }],
+            },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  scene: { flex: 1 },
+  waveRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    height: 46,
+  },
+  waveBar: {
+    width: 4,
+    height: 42,
+    borderRadius: 999,
+  },
+});

@@ -24,6 +24,7 @@ import {
   DepartmentTiles,
   ProductArtwork,
   ProductCollections,
+  QuickActionsStrip,
   WholesaleBanner,
 } from './catalog-discovery';
 import { checkoutQuoteError, orderConfirmationUncertain } from './checkout-quote';
@@ -35,7 +36,7 @@ import { PackField } from './pack-field';
 import { packSteps } from './pack-steps';
 import { Heading, OrderBadge, Result, ScreenScroll, StateCard } from './screens';
 import { session } from './session';
-import { useTheme } from './theme';
+import { Glass, useTheme } from './theme';
 import { Button, Copy, Field, InfoBadge, Loading, Problem, TextAction, westernDigits, wholeNumber } from './ui';
 import { VoiceReview, type VoiceSuggestion } from './voice-review';
 
@@ -226,8 +227,33 @@ export function Catalog({
   const filterLabel = filterCount ? t('activeSearchFilters', { count: number(filterCount) }) : t('searchFilters');
   return (
     <ScreenScroll key="browse">
-      <AppHeader mode="brand" addressLabel={savedAddress?.label} onAddressPress={openAddresses} />
-      <CatalogSearchBar value={draft} onChangeText={setDraft} onSearch={submit} onVoice={() => setVoice(true)} />
+      <AppHeader
+        mode="brand"
+        addressLabel={savedAddress?.label}
+        onAddressPress={openAddresses}
+        cartCount={cartCount}
+        onCartPress={onCart}
+        onVoicePress={() => setVoice(true)}
+      />
+      <CatalogSearchBar
+        value={draft}
+        onChangeText={setDraft}
+        onSearch={submit}
+        onVoice={() => setVoice(true)}
+        onFilter={() => setFiltersOpen(!filtersOpen)}
+        filterCount={filterCount}
+      />
+      {!narrow && !departments && !filtersOpen && (
+        <QuickActionsStrip
+          onDepartments={onDepartments}
+          onVoice={() => setVoice(true)}
+          onCart={onCart}
+          onOffers={() => {
+            setAvailableOnly(true);
+            setOffset(0);
+          }}
+        />
+      )}
       {!departments && categories.length > 0 && (
         <CategoryChips categories={categories} selectedId={categoryId} onSelect={chooseCategory} />
       )}
@@ -1067,28 +1093,28 @@ export function Cart({
                 {dirty && <InfoBadge icon="warning" tone="warning" label={t('saveBeforeQuote')} />}
 
                 {!comparing && (
-                  <View style={styles.card}>
-                    <Copy strong>
-                      {t('basketCounts', {
-                        items: number(cart.data.lines.length),
-                        packs: number(cartPackCount),
-                      })}
-                    </Copy>
-                    <Copy muted>{t('singleSupplierNote')}</Copy>
+                  <Glass elevated style={styles.card}>
+                    <View style={styles.spread}>
+                      <Copy strong>
+                        {t('basketCounts', {
+                          items: number(cart.data.lines.length),
+                          packs: number(cartPackCount),
+                        })}
+                      </Copy>
+                      <TextAction
+                        icon="compare"
+                        label={t('compareBasket')}
+                        disabled={busy || dirty || !addressId}
+                        onPress={onCompare}
+                      />
+                    </View>
                     <Button
                       icon="calculate"
                       label={t('calculateTotal')}
                       disabled={busy || dirty || !addressId}
                       onPress={createQuote}
                     />
-                    <Button
-                      icon="compare"
-                      light
-                      label={t('compareBasket')}
-                      disabled={busy || dirty || !addressId}
-                      onPress={onCompare}
-                    />
-                  </View>
+                  </Glass>
                 )}
 
                 {comparing && (
@@ -1206,25 +1232,34 @@ function CartQuantity({
   const { styles } = useTheme();
 
   const count = wholeNumber(draft, 10000, 1);
+  const changed = count !== undefined && count !== packs;
   return (
-    <>
-      <PackField unit={unit} value={draft} change={setDraft} busy={busy} />
-      <View style={styles.row}>
+    <View style={[styles.row, { flexWrap: 'nowrap', justifyContent: 'space-between' }]}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <PackField unit={unit} value={draft} change={setDraft} busy={busy} onRemove={() => onSave(0)} />
+      </View>
+      {changed && (
         <Button
           icon="check"
-          light
+          iconOnly
           label={t('saveQuantity')}
-          disabled={busy || count === undefined || count === packs}
+          disabled={busy}
           onPress={() => {
             if (count !== undefined) onSave(count);
           }}
         />
-        {count !== packs && (
-          <Button light icon="cancel" disabled={busy} label={t('resetCount')} onPress={() => setDraft(String(packs))} />
-        )}
-        <Button icon="delete" label={t('removeLine')} light disabled={busy} onPress={() => onSave(0)} />
-      </View>
-    </>
+      )}
+      {changed && (
+        <Button
+          light
+          icon="cancel"
+          iconOnly
+          disabled={busy}
+          label={t('resetCount')}
+          onPress={() => setDraft(String(packs))}
+        />
+      )}
+    </View>
   );
 }
 

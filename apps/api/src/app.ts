@@ -16,6 +16,7 @@ import { Db } from './db.js';
 import { GoogleIdentity } from './google-identity.js';
 import { HttpApi } from './http.js';
 import { AccessGuard, Identity } from './identity.js';
+import { Media } from './media.js';
 import { apiPrefix, openapi } from './openapi.js';
 import { Organizations } from './organizations.js';
 import { Outbox } from './outbox.js';
@@ -75,6 +76,7 @@ class HttpErrorFilter implements ExceptionFilter {
     Outbox,
     Recommendations,
     VoiceTranscription,
+    Media,
     { provide: APP_GUARD, useClass: AccessGuard },
   ],
 })

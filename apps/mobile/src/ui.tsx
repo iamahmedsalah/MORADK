@@ -233,7 +233,17 @@ export function Button({
           light && !tab && styles.buttonLight,
           tab && styles.tabButton,
           iconOnly && styles.iconButton,
-          selected && (tab ? { backgroundColor: colors.selected } : styles.buttonSelected),
+          selected &&
+            (tab
+              ? {
+                  backgroundColor: colors.dockActive,
+                  borderColor: colors.hairline,
+                  shadowColor: '#0F172A',
+                  shadowOpacity: 0.08,
+                  shadowRadius: 10,
+                  shadowOffset: { width: 0, height: 3 },
+                }
+              : styles.buttonSelected),
           pressed && styles.buttonPressed,
           disabled && !busy && styles.buttonDisabled,
         ]}
